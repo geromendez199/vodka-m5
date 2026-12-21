@@ -16,6 +16,16 @@ data/ttdb/graphics/ttdb_graphics.ttpf
 
 El control de cabecera y archivos detecta algunos errores de instalación. No identifica la versión ni garantiza la integridad del juego.
 
+## Diagnóstico sin archivos del juego
+
+Después de los pasos 1 y 2, abrí **macos/Diagnose.command** o ejecutá `bash macos/Diagnose.command`. El asistente usa la misma instalación y selección del entorno que Play. No pide la carpeta del juego. Si ya configuraste las rutas y el paquete, podés ejecutar directamente `bash macos/run.sh --probe`.
+
+La prueba inicia la preparación rápida de Series S en una carpeta temporal vacía. VODKA v0.8.1 consulta el dispositivo antes de buscar archivos. Solo en esta prueba se espera que informe los límites del dispositivo y después cero shaders. Esto no prueba que pueda compilar shaders del título, presentar imágenes ni alcanzar 60 FPS.
+
+### Si falta el compilador
+
+El ejecutable de Windows importa d3dcompiler_47.dll. Si Wine no ofrece una versión funcional, revisá la licencia del [Windows SDK de Microsoft](https://developer.microsoft.com/windows/downloads/windows-sdk/) para tu uso. Si corresponde, ejecutá `bash macos/compiler.sh` desde la raíz después de instalar VODKA. Descarga el archivo de Microsoft, verifica el archivo y la DLL con los hashes del instalador Linux original y coloca la DLL junto a vodka.exe sin reemplazar archivos existentes. Si tar no admite CAB, instalá cabextract y repetí el paso. Después volvé a abrir Diagnose.command. El lanzador solicita la DLL nativa cuando coincide con la suma esperada.
+
 ## Abrir desde Finder
 
 Hacé doble clic en **macos/Play.command** o ejecutá `bash macos/Play.command` desde la raíz. Si falta VODKA, descarga el ZIP oficial v0.8.1, comprueba su SHA-256 y lo extrae en `~/Library/Application Support/vodka-m5/v0.8.1`. No reinstala sobre una carpeta existente. Seleccioná el script de Apple y el prefijo si los pide. Elegí el juego. Tras la prueba de carga, elegí **Preparar y jugar** la primera vez. Para reutilizar la caché elegí **Jugar**.

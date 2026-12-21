@@ -25,6 +25,13 @@ if [[ $3 == config ]]; then
     echo "data_dir    : test"
     exit 0
 fi
+if [[ ${EXPECT:-} == probe ]]; then
+    [[ $3 == prepare-shaders && $4 == Z:*vodka-probe.* && $6 == fast && $8 == series-s && ${10} == 2 ]]
+    [[ -z ${LARP_GAME_DIR:-} && -z ${LARP_WARP:-} ]]
+    if [[ -z ${NO_HOST:-} ]]; then echo "host         wave32=true view_heap_limit=123 view_title_limit=123"; fi
+    echo 'prepared     0/0 shaders (no shader containers found)'
+    exit 0
+fi
 if [[ ${FINDER_TEST:-} == yes ]]; then
     case "$3" in
         prepare-shaders) EXPECT=fast ;;
@@ -50,6 +57,9 @@ fi
 MOCK
 chmod +x "$GPTK_RUNNER"
 bash run.sh --config
+EXPECT=probe LARP_WARP=1 LARP_GAME_DIR=unused bash run.sh --probe
+if EXPECT=probe NO_HOST=1 bash run.sh --probe; then exit 1; fi
+if EXPECT=probe bash run.sh --prepare "$game"; then exit 1; fi
 EXPECT=dry bash run.sh --dry-run "$tmp/my title"
 EXPECT=play bash run.sh --play "$tmp/my title/game/game_scarlett_master.exe"
 if bash run.sh --dry-run "$tmp/my title" --execute 2>/dev/null; then exit 1; fi

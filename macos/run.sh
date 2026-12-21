@@ -2,9 +2,9 @@
 # Compatible with the Bash 3.2 shipped by macOS.
 set -eu
 die() { echo "$*" >&2; exit 2; }
-usage='Usage: bash macos/run.sh --config | --dry-run GAME | --prepare GAME | --balanced GAME | --play GAME'
+usage='Usage: bash macos/run.sh --config | --probe | --dry-run GAME | --prepare GAME | --balanced GAME | --play GAME'
 case ${1:-} in
-    --config) [ "$#" = 1 ] || die "$usage" ;;
+    --config|--probe) [ "$#" = 1 ] || die "$usage" ;;
     --dry-run|--prepare|--balanced|--play) [ "$#" = 2 ] || die "$usage" ;;
     *) die "$usage" ;;
 esac
@@ -31,7 +31,13 @@ export LARP_RESOLUTION=1280x720
 export LARP_UPSCALER=off
 export LARP_FRAME_GENERATION=off
 args=(config)
-if [ "$1" != --config ]; then
+if [[ $1 == --probe ]]; then
+    # Fast calls prepare_host_for_cache before scanning input, without WARP.
+    unset LARP_WARP LARP_GAME_DIR
+    probe=$(mktemp -d "${TMPDIR:-/tmp}/vodka-probe.XXXXXXXX")
+    trap 'rmdir "$probe" || true' EXIT
+    args=(prepare-shaders "$(winpath "$probe")" --prepare-mode fast --console series-s --jobs 2)
+elif [ "$1" != --config ]; then
     game=$2
     if [ -d "$game" ]; then
         [ -f "$game/game_scarlett_master.exe" ] || game="$game/game"
@@ -61,6 +67,12 @@ session=$(mktemp -d "$logs/${1#--}.XXXXXXXX")
 echo "Registro local: $session"
 export LARP_LOG_FILE="$(winpath "$session/runtime.log")"
 export LARP_LOG=info
+if [[ -f "$bin/d3dcompiler_47.dll" ]]; then
+    hash=$(shasum -a 256 < "$bin/d3dcompiler_47.dll")
+    if [[ ${hash%% *} == 3e56c1a0867aa04cbca948b3664fcac5d51275865cd044a45a3fd6ce636ee914 ]]; then
+        export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}d3dcompiler_47=n"
+    fi
+fi
 cd "$bin"
 set -o pipefail
 status=0
@@ -79,6 +91,13 @@ if ((status != 0)); then
     exit "$status"
 fi
 case $1 in
+    --probe)
+        grep -Eq '^host[[:space:]]+wave32=(true|false) view_heap_limit=[0-9]+ view_title_limit=[0-9]+' "$session/console.log" ||
+            die "No se confirmó el dispositivo gráfico. Revisá D3DMetal y el registro."
+        grep -Eq '^prepared[[:space:]]+0/0 shaders' "$session/console.log" ||
+            die "No se confirmó la prueba con carpeta vacía."
+        echo "VODKA inicializó el dispositivo para preparar shaders. No se probó el juego."
+        exit 0 ;;
     --config)
         if grep -q '^POLICY VIOLATION:' "$session/console.log"; then
             die "Elegí directorios de datos y caché fuera del repositorio."

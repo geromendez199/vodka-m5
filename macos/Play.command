@@ -16,6 +16,9 @@ if [[ ! -d ${GPTK_PREFIX:-$HOME/vodka-gptk}/drive_c ]]; then
     export GPTK_PREFIX
 fi
 bash run.sh --config
+if [[ ${1:-} == --diagnose ]]; then
+    exec bash run.sh --probe
+fi
 game=$(osascript -e 'POSIX path of (choose folder with prompt "Elegí la carpeta del juego de Xbox Series")')
 bash run.sh --dry-run "$game"
 choice=$(osascript -e 'button returned of (display dialog "Series S · 720p · límite de 60 FPS. La primera preparación de shaders puede demorar." buttons {"Cancelar", "Preparar y jugar", "Jugar"} default button "Preparar y jugar" cancel button "Cancelar")')

@@ -6,6 +6,10 @@ Prueba de VODKA en Apple Silicon con Game Porting Toolkit de Apple, sin CrossOve
 
 Código de [VODKA v0.8.1 de skuza](https://github.com/skuza-oss/vodka/tree/da4549a), sin los flujos de GitHub Actions del original. Ver [documentación original](UPSTREAM.md) y [licencia](LICENSE). No incluye el juego ni componentes propietarios de Apple.
 
+## Prueba sin juego
+
+Con Rosetta, las herramientas de Xcode y el entorno de evaluación de Apple configurados, abrí [Diagnose.command](macos/Diagnose.command). Comprueba el arranque de VODKA y la inicialización gráfica para preparar shaders. No mide FPS.
+
 ## Arranque en Mac
 
 Una vez configurado el entorno de evaluación de Apple, abrí [macos/Play.command](macos/Play.command) desde Finder. Descarga y verifica el paquete portable la primera vez. No instala el kit de Apple ni el juego.
