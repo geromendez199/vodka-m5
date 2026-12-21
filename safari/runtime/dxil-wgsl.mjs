@@ -4,9 +4,9 @@ import {functionRecords,signedVBR,threadGroup} from './bitstream.mjs';
 import {atomicWGSL,barrierWGSL} from './dxil.mjs';
 function check(ok,msg='invalid operands'){if(!ok)throw Error('DXIL CFG: '+msg)}
 const rmw={0:'exchange',1:'add',2:'sub',3:'and',5:'or',6:'xor',9:'max',10:'min'};
-const ops={0:'+',1:'-',2:'*',3:'/',4:'/',5:'%',7:'<<',8:'>>',10:'&',11:'|',12:'^'};
-const cmp={1:'==',2:'>',4:'<',10:'>',38:'>',32:'==',33:'!=',34:'>',35:'>=',36:'<',37:'<=',40:'<'};
-const unary={6:'abs',12:'cos',13:'sin',24:'sqrt',29:'trunc'};
+const ops={0:'+',1:'-',2:'*',3:'/',4:'/',5:'%',7:'<<',8:'>>',9:'>>',10:'&',11:'|',12:'^'};
+const cmp={1:'==',2:'>',3:'>=',4:'<',10:'>',38:'>',32:'==',33:'!=',34:'>',35:'>=',36:'<',37:'<=',40:'<'};
+const unary={6:'abs',21:'exp2',12:'cos',13:'sin',24:'sqrt',25:'inverseSqrt',26:'round',29:'trunc'};
 const float=x=>'bitcast<f32>('+x+')';
 const bits=x=>'bitcast<u32>('+x+')';
 const bool=x=>'select(0u,1u,'+x+')';
@@ -137,6 +137,8 @@ export function translateCFG(rows){
      case 131:assign(bits('unpack2x16float('+S(h)+').x'),true);break;
      case 32:assign('firstTrailingBit('+S(h)+')');break;
      case 110:assign(bool('(lane & 31u) == 0u'));break;
+     case 111:assign('lane & 31u');break;
+     case 22:assign(bits('fract('+F(h)+')'),true);break;
      case 120:case 135:
        check(k===135||b===1,'wave operation');
        features.add('waves');
@@ -157,7 +159,8 @@ export function translateCFG(rows){
      if(wide.has(id-x)){
        if(z===2){features.add('mulHigh');assign('mulHigh('+left+','+right+')');wide.add(id)}
        else{check(z===8&&ref(y)===32);assign(left)}
-     }else if(floats.has(id-x)){
+     }else if(z===9){assign('bitcast<u32>(bitcast<i32>('+left+') >> '+right+')');}
+     else if(floats.has(id-x)){
        assign(bits(float(left)+' '+ops[z]+' '+float(right)),true);
      }else assign(left+' '+ops[z]+' '+right);
      break;
@@ -165,7 +168,9 @@ export function translateCFG(rows){
    case 3:{
      const width=types[y];
      if(z===3)assign('u32('+float(arg(x))+')');
+     else if(z===4)assign('bitcast<u32>(i32('+float(arg(x))+'))');
      else if(z===5)assign(bits('f32('+arg(x)+')'),true);
+     else if(z===6)assign(bits('f32(bitcast<i32>('+arg(x)+'))'),true);
      else{
        check([0,1,11].includes(z),'cast '+z);
        if(width[0]===7&&width[1]===64)wide.add(id);

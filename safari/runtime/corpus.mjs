@@ -41,7 +41,7 @@ for(const name of readdirSync(root,{recursive:true})){
        continue;
      }
    }catch{}
-   try{binaryShader(bytes)}catch(e){result=e.message}
+   try{binaryShader(bytes)}catch(e){result=e.message;console.log('blocker',digest(bytes),result)}
    counts[result]=(counts[result]||0)+1;
  }
 }
@@ -49,4 +49,6 @@ console.log(counts);
 console.log('Compared bytes',compared);
 console.log('Modules with decoded calls',decoded)
 console.log('WebGPU verified: '+verified+'/'+total);
+console.log('WebGPU standard verified: '+verified+'/'+(total-(counts.rayQuery||0)));
+console.log('unsupported-webgpu-feature (ray-queries): '+(counts.rayQuery||0)+'/'+total);
 if(!seen.has('b1317a'))throw Error('Missing verified histogram target');
