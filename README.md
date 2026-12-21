@@ -1,5 +1,6 @@
 # vodka-m5
 
+[Safari Lab para iPhone](safari/README.md) · Prueba gráfica independiente del juego.
 Prueba de VODKA en Apple Silicon con Game Porting Toolkit de Apple, sin CrossOver. El perfil solicita 1280×720 a 60 FPS en Series S. La ejecución en M5 y el rendimiento siguen sin verificar.
 
 **[Preparación y pruebas en macOS](macos/README.md)**
