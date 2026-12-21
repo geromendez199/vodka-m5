@@ -16,3 +16,10 @@ const output=['ramp','invert'].map(name=>{
 });
 writeFileSync('dxil-code.mjs',output.join(''));
 JS
+node --input-type=module - "$tmp" <<'JS'
+import {readFileSync,writeFileSync} from 'node:fs';
+writeFileSync('binary-code.mjs',['ramp','invert'].map(name=>{
+ const data=readFileSync(process.argv[2]+'/'+name+'.dxil').toString('base64');
+ return 'export const '+name+'=Uint8Array.from(atob("'+data+'"),c=>c.charCodeAt(0));\n';
+}).join(''));
+JS

@@ -1,8 +1,8 @@
 // D3D12-style compute list, two raw storage buffers. Barriers separate passes.
 const UAV=8,SRC=0x800,DST=0x400,SRV=0x40;
-import {ramp,invert} from './dxil-code.mjs';
-import {lowerDXIL} from './dxil.mjs';
-export function computeSource(negative=false){return lowerDXIL(negative?invert:ramp)}
+import {ramp,invert} from './binary-code.mjs';
+import {binaryShader} from './binary.mjs';
+export function computeSource(negative=false){return binaryShader(negative?invert:ramp)}
 function check(ok){if(!ok)throw Error('Comando de cómputo incompatible')}
 export class ComputeList{
  constructor(device){

@@ -31,6 +31,7 @@ export function audit(data){
   const result={slots:[],descriptors:0,imports:0,libraries:Object.create(null),delayed:u32(o+108)>13 && opt>=224 && !!u32(o+216)};
   if(u32(o+108)<2 || !u32(o+120))return result;
   const size=u32(o+124);
+  if(!size&&!u32(o+120))return result;
   check(size>=20);
   const [dir]=region(u32(o+120),size);
   for(let d=dir;d+20<=dir+size && result.descriptors<512;d+=20){

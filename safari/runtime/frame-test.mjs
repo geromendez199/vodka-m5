@@ -34,7 +34,7 @@ if(process.env.DAWN){
    assert.deepEqual(await compute(device,data,true),direct);
    const expected=data.map((v,i)=>i%4===3?v:255-v);
    for(const indirect of [false,true])assert.deepEqual(await compute(device,data,indirect,true),expected);
-   console.log('DXIL text → WGSL, 2 shaders × 2 dispatch modes OK');
+   console.log('DXIL binary → WGSL, 2 shaders × 2 dispatch modes OK');
    assert.throws(()=>list.ExecuteIndirect({type:2,stride:12},1,{},0));
    console.log('WebGPU dispatch verified');
  }finally{device.destroy()}
@@ -43,8 +43,8 @@ import {boot,mapPE,coverage} from './loader.mjs';
 import fixture from './frame-pe.mjs';
 const loaded=boot();
 assert.deepEqual(loaded.data,data);
-assert.deepEqual(loaded.trace,[trace[0],'XMemIsToolsMemAvailable','XMemAllocDefault','XMemFreeDefault',...trace.slice(1)]);
-assert.equal(coverage(loaded.report),8);
+assert.deepEqual(loaded.trace,[trace[0],'XMemIsToolsMemAvailable','XMemAllocDefault','XUserGetId','XMemFreeDefault',...trace.slice(1)]);
+assert.equal(coverage(loaded.report),9);
 assert.equal(loaded.report.descriptors,3);
 const mutate=(offset,n)=>{
  const bad=fixture.slice();

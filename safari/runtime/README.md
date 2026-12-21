@@ -1,4 +1,4 @@
-# Lab 11 · Texturas de VODKA
+# Lab 12 · Texturas de VODKA
 
 Abrí **Menú → Probar shaders de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
 
@@ -74,3 +74,11 @@ La prueba PE64 usa dos variantes de frame.hlsl compiladas por Microsoft DXC 1.10
 El perfil es cs_6_0, grupos 8 × 8 × 1, dos buffers u32 en t0 y u0 y una función lineal. Soporta createHandle, threadId, bufferLoad, extractvalue del canal cero, operaciones enteras y una escritura final. Rechaza instrucciones desconocidas. El inspector de archivos DXBC sigue leyendo solo metadatos. Falta decodificar bitcode LLVM binario y soportar control de flujo, texturas, otros formatos y etapas gráficas.
 
 La imagen PE ahora importa ocho funciones. XMemAllocDefault y XMemFreeDefault usan el mismo asignador que las variantes sin hooks. XMemIsToolsMemAvailable devuelve cero según el perfil minorista del repositorio. El programa PE reserva y libera 64 bytes antes de generar el cuadro. La referencia nativa verifica el resultado de la imagen sin ese preámbulo. SubmitFrame pertenece al laboratorio.
+
+## Lab 12 · Perfil binario y servicios locales
+
+La prueba PE64 ahora consume dos contenedores DXBC con DXIL compilados por DXC. bitstream.mjs lee registros LLVM y binary.mjs traduce constantes y operaciones SSA a WGSL. Para limitar el perfil se exige la misma cabecera de módulo decodificada que en el ejemplo, incluidos tipos, versión del compilador, recursos y metadatos de grupos. Solo se admite una función lineal de cómputo. El inspector intenta traducir archivos externos compatibles sin enviarlos a la GPU. El renderizado de texturas usa IASetIndexBuffer y DrawIndexedInstanced para un triángulo de pantalla completa.
+
+La entrada Ejecutar PE64 local interpreta al elegir un archivo. El inspector anterior sigue siendo de solo lectura. Límites de ejecución de 16 MiB para la imagen, 50.000 instrucciones y 128 llamadas. Admite retorno de EAX sin SubmitFrame y saltos JE/JNE cercanos. No implementa el entorno Win32 general, excepciones, TLS, DLL comerciales ni acceso nativo. Ejecutá `sh local-test.sh` para construir un segundo PE64 que retorna 42. La comprobación de la imagen de referencia conserva la comparación con la salida nativa.
+
+El perfil Player utiliza los identificadores locales de xuser.rs. Cuatro adaptadores directos consultan XUserGetId, XUserGetLocalId, XUserGetIsGuest y XUserGetState con handle 1. Sin interfaces COM ni autenticación. El botón de audio entrega un bloque PCM16 mono a Web Audio. Guardar conserva un cuadro RGBA en localStorage por perfil. No son implementaciones de las ABI de XAudio2 ni XGameSave. Las descripciones de versiones anteriores reflejan las restricciones de cada entrega.

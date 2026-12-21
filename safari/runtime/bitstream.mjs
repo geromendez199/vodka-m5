@@ -1,0 +1,93 @@
+// LLVM bitstream reader for small DXIL modules (little-endian bit order).
+function check(ok){if(!ok)throw Error('Bitcode fuera del perfil')}
+export function bitcode(data){
+ const v=new DataView(data.buffer,data.byteOffset,data.length);
+ const u=p=>v.getUint32(p,true);
+ check(u(0)===0x43425844&&u(24)===data.length&&u(28)<=128);
+ for(let i=0;i<u(28);i++){
+   const p=u(32+i*4);
+   if(u(p)!==0x4c495844)continue;
+   const start=p+16+u(p+24),end=start+u(p+28);
+   check(u(p+8)===0x50060&&u(p+16)===0x4c495844&&start>=p+32&&end<=p+8+u(p+4)&&end<=data.length&&end-start<=16384&&u(start)===0xdec04342);
+   return data.subarray(start,end);
+ }
+ throw Error('Falta DXIL');
+}
+export function records(bytes){
+ let pos=32,budget=50000;
+ const result=[],global=new Map();
+ function bits(n){
+   check(n>=0&&n<=32&&pos+n<=bytes.length*8);
+   let x=0;
+   for(let i=0;i<n;i++,pos++)x+=((bytes[pos>>3]>>(pos&7))&1)*2**i;
+   return x;
+ }
+ function vbr(n){
+   check(n>=2&&n<=32);
+   const high=2**(n-1);
+   let x=0;
+   for(let shift=0;shift<53;shift+=n-1){
+     const part=bits(n);
+     x+=(part%high)*2**shift;
+     if(part<high){check(Number.isSafeInteger(x));return x}
+   }
+   check(false);
+ }
+ function many(n,fn){
+   check(n<=4096&&(budget-=n)>=0);
+   return Array.from({length:n},fn);
+ }
+ function spec(){
+   if(bits(1)){const literal=vbr(8);return ()=>literal}
+   const kind=bits(3);
+   if(kind===3)return null;
+   if(kind===4)return ()=> 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._'.charCodeAt(bits(6));
+   check(kind===1||kind===2);
+   const n=vbr(5);return ()=>kind===1?bits(n):vbr(n);
+ }
+ function block(id,width,end,depth){
+   check(depth<12&&width>=2&&width<=20);
+   const defs=[...(global.get(id)||[])];
+   let target;
+   while(pos<end){
+     check(--budget>0);
+     const op=bits(width);
+     if(op===0){pos=Math.ceil(pos/32)*32;check(pos===end);return}
+     if(op===1){
+       const child=vbr(8),w=vbr(4);
+       pos=Math.ceil(pos/32)*32;
+       const len=bits(32),stop=pos+32*len;
+       check(stop<=end);
+       block(child,w,stop,depth+1);
+       continue;
+     }
+     if(op===2){
+       const def=many(vbr(5),spec);
+       if(id===0){
+         if(!global.has(target))global.set(target,[]);
+         global.get(target).push(def);
+       }else defs.push(def);
+       continue;
+     }
+     let row=[];
+     if(op===3){
+       const code=vbr(6);
+       row=[code,...many(vbr(6),()=>vbr(6))];
+     }else{
+       const def=defs[op-4];check(def);
+       for(let i=0;i<def.length;i++){
+         if(def[i])row.push(def[i]());
+         else{
+           check(i===def.length-2&&def[i+1]);
+           row.push(...many(vbr(6),def[++i]));
+         }
+       }
+     }
+     if(id===0&&row[0]===1)target=row[1];
+     result.push([id,...row]);
+   }
+   check(depth===0);
+ }
+ block(-1,2,bytes.length*8,0);
+ return result;
+}

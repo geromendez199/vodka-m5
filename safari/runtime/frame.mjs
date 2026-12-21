@@ -1,3 +1,4 @@
+import {userCall,userNames} from './services.mjs';
 import {Heap} from './host.mjs';
 import {frame} from './frame-code.mjs';
 
@@ -31,13 +32,16 @@ export function execute(code=frame,budget=50000,pe=null){
  imports.set(4176,imports.get(4112));
  imports.set(4192,imports.get(4144));
  imports.set(4208,()=>0); // Retail profile, matching larp-hle xmem.rs
+ userNames.forEach((name,i)=>imports.set(4224+16*i,()=>{
+   check(refs>0);return userCall(name,heap,r[1],r[2]);
+ }));
  while(++steps<=budget){
    let op=byte();
    const w=op===0x48;
    if(w)op=byte();
    if(op===0xc3){
-     check(r[4]===4088n&&r[3]===0n&&refs===0&&!heap.live.size&&output&&r[0]===0n);
-     return {data:output,trace,steps};
+     check(r[4]===4088n&&r[3]===0n&&refs===0&&!heap.live.size&&(pe?.local||output&&r[0]===0n));
+     return {data:output,trace,steps,exit:Number(read(0,false))};
    }
    if((!pe&&op===0xe8)||(pe&&op===0xff&&code[ip]===0x15)){
      if(pe)byte();
@@ -45,9 +49,12 @@ export function execute(code=frame,budget=50000,pe=null){
      if(pe)check(pe.iat.has(slot));
      const target=pe?Number(new DataView(code.buffer).getBigUint64(slot,true)):slot;
      const fn=imports.get(target);
-     check(fn&&r[4]%16n===0n&&r[4]<=4056n);
-     trace.push(['XGameRuntimeInitialize','XMemAlloc','SubmitFrame','XMemFree','XGameRuntimeUninitialize','XMemAllocDefault','XMemFreeDefault','XMemIsToolsMemAvailable'][(target-4096)/16]);
+     check(trace.length<128&&fn&&r[4]%16n===0n&&r[4]<=4056n);
+     trace.push(['XGameRuntimeInitialize','XMemAlloc','SubmitFrame','XMemFree','XGameRuntimeUninitialize','XMemAllocDefault','XMemFreeDefault','XMemIsToolsMemAvailable',...userNames][(target-4096)/16]);
      r[0]=BigInt(fn()??0);zero=null;
+   }else if(op===0x0f){
+     const cc=byte(),delta=int();check((cc===0x84||cc===0x85)&&zero!==null);
+     if(zero===(cc===0x84))ip+=delta;
    }else if(op===0x74||op===0x75||op===0xeb){
      const delta=signed();
      check(op===0xeb||zero!==null);

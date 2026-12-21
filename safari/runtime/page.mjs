@@ -107,7 +107,9 @@ $('dx').onchange=async event=>{
  $('dx').disabled=true;
  try{
    if(file.size>4194304)throw Error('El límite es de 4 MiB.');
-   $('metadata').textContent=(await loadShader())(1,new Uint8Array(await file.arrayBuffer()));
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   $('metadata').textContent=(await loadShader())(1,bytes);
+   try{$('metadata').textContent+='\n'+binaryShader(bytes)}catch{$('metadata').textContent+='\nFuera del perfil de traducción binaria'}
  }catch(e){$('metadata').textContent=String(e.message)}
  finally{$('dx').disabled=false}
 };
@@ -118,7 +120,7 @@ $('boot').onclick=async()=>{
  const canvas=$('frame'),status=$('bootStatus');
  const draw=data=>canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data),128,64),0,0);
  const negative=$('kernel').value==='invert';
- $('kernel').disabled=$('boot').disabled=true;canvas.hidden=true;
+ $('kernel').disabled=$('boot').disabled=$('save').disabled=$('restore').disabled=true;canvas.hidden=true;
  $('translated').textContent='';
  status.textContent='Ejecutando…';
  $('calls').textContent='';
@@ -142,5 +144,41 @@ $('boot').onclick=async()=>{
    status.textContent+=' · WebGPU verificado · ExecuteIndirect · 8192 píxeles';
  }catch(e){
    status.textContent=(stage==='WebGPU'?status.textContent+' · ':'')+stage+' sin verificar · '+e.message;
- }finally{device?.destroy();$('kernel').disabled=$('boot').disabled=false}
+ }finally{device?.destroy();$('kernel').disabled=$('boot').disabled=false;$('save').disabled=canvas.hidden;$('restore').disabled=false}
+};
+
+import {runLocal} from './loader.mjs';
+import {player,saveFrame,restoreFrame,testAudio} from './services.mjs';
+import {binaryShader} from './binary.mjs';
+$('localPE').onchange=async event=>{
+ const file=event.target.files[0];
+ if(!file)return;
+ event.target.value='';
+ const status=$('peStatus');
+ try{
+   if(file.size>16*1024*1024)throw Error('Límite de 16 MiB');
+   const result=runLocal(new Uint8Array(await file.arrayBuffer()));
+   status.textContent=result.steps+' instrucciones · retorno '+result.exit+' · '+result.trace.length+' llamadas';
+ }catch(e){status.textContent='Ejecución detenida · '+e.message}
+};
+$('audio').onclick=async()=>{
+ try{await testAudio();$('service').textContent='Reproducción PCM finalizada'}
+ catch(e){$('service').textContent=e.message}
+};
+$('save').onclick=()=>{
+ try{
+   const data=$('frame').getContext('2d').getImageData(0,0,128,64).data;
+   saveFrame(localStorage,data);
+   $('service').textContent=player.name+' · cuadro guardado en este navegador';
+ }catch(e){$('service').textContent=e.message}
+};
+$('restore').onclick=()=>{
+ try{
+   const data=restoreFrame(localStorage);
+   $('frame').getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data),128,64),0,0);
+   $('frame').hidden=false;
+   $('bootStatus').textContent='Cuadro recuperado de '+player.name;
+   $('calls').textContent=$('translated').textContent='';
+   $('service').textContent='32.768 bytes recuperados';
+ }catch(e){$('service').textContent=e.message}
 };

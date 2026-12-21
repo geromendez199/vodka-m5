@@ -13,6 +13,8 @@ const symbols=new Map([
  ['xmem.dll!XMemFree',4144],
  ['xgameruntime.dll!XGameRuntimeUninitialize',4160]
 ]);
+import {userNames} from './services.mjs';
+userNames.forEach((name,i)=>symbols.set('xgameruntime.dll!'+name,4224+16*i));
 const resolve=({dll,symbol})=>symbols.get(dll+'!'+symbol);
 export const coverage=report=>report.slots.filter(resolve).length;
 
@@ -49,8 +51,13 @@ export function mapPE(bytes){
  return {image,entry,text,report,iat};
 }
 
-// The UI can audit local files. Only the bundled program is executed.
-export function boot(){
- const pe=mapPE(fixture);
+// Fixed-step interpreter, no native execution.
+export function boot(bytes=fixture){
+ const pe=mapPE(bytes);
  return {...execute(pe.image,50000,pe),report:pe.report};
+}
+
+export function runLocal(bytes){
+ const pe=mapPE(bytes);
+ return execute(pe.image,50000,{...pe,local:true});
 }

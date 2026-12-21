@@ -51,8 +51,23 @@ export class CommandList {
   SetGraphicsRootDescriptorTable(slot,r,level=0){
     check(slot===0 && r.state===PIXEL_SHADER_RESOURCE);this.input=r;this.srcLevel=level;
   }
+  IASetIndexBuffer(buffer,format){
+    check((buffer.usage&GPUBufferUsage.INDEX)&&[42,57].includes(format));
+    this.index={buffer,format:format===57?'uint16':'uint32'};
+  }
+  DrawIndexedInstanced(count,instances,start,base,first){
+    check(this.index&&count===3&&instances===1&&start===0&&base===0&&first===0);
+    check(this.index.buffer.size>=count*(this.index.format==='uint16'?2:4));
+    this.draw(pass=>{
+      pass.setIndexBuffer(this.index.buffer,this.index.format);
+      pass.drawIndexed(count,instances,start,base,first);
+    });
+  }
   DrawInstanced(vertices,instances,start,first){
     check(vertices===3 && instances===1 && start===0 && first===0);
+    this.draw(pass=>pass.draw(vertices,instances,start,first));
+  }
+  draw(issue){
     check(this.target?.state===RENDER_TARGET && this.input?.state===PIXEL_SHADER_RESOURCE);
     const dst=mipSize(this.target,this.dstLevel);
     check(mipSize(this.input,this.srcLevel).every((n,i)=>dst[i]===n));
@@ -62,7 +77,7 @@ export class CommandList {
       view:this.target.tex.createView({baseMipLevel:this.dstLevel,mipLevelCount:1}),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]});
     pass.setPipeline(this.pipeline);
     pass.setBindGroup(0,group);
-    pass.draw(vertices,instances,start,first);
+    issue(pass);
     pass.end();
   }
 }
@@ -104,11 +119,15 @@ export async function renderLevels(device,levels,shade){
     const src=list.CreateCommittedResource(desc,COPY_DEST);
     const dst=list.CreateCommittedResource(desc,RENDER_TARGET);
     footprints.forEach(({pitch,offset},i)=>list.CopyTextureRegion(src,upload,pitch,i,offset));
+    const indices=device.createBuffer({size:8,usage:GPUBufferUsage.INDEX|GPUBufferUsage.COPY_DST});
+    list.resources.push(indices);
+    device.queue.writeBuffer(indices,0,new Uint16Array([0,1,2,0]));
+    list.IASetIndexBuffer(indices,57);
     list.ResourceBarrier(src,COPY_DEST,PIXEL_SHADER_RESOURCE);
     for(let i=0;i<levels.length;i++){
       list.OMSetRenderTargets(dst,i);
       list.SetGraphicsRootDescriptorTable(0,src,i);
-      list.DrawInstanced(3,1,0,0);
+      list.DrawIndexedInstanced(3,1,0,0,0);
     }
     list.ResourceBarrier(dst,RENDER_TARGET,COPY_SOURCE);
     footprints.forEach(({pitch,offset},i)=>list.CopyTextureRegion(readback,dst,pitch,i,offset));

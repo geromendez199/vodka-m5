@@ -2,7 +2,7 @@
 import base64, pathlib, struct, subprocess, tempfile
 root = pathlib.Path(__file__).resolve().parent
 libs = {'xmem.dll':['XMemAlloc','XMemFree','XMemAllocDefault','XMemFreeDefault','XMemIsToolsMemAvailable'],
-        'xgameruntime.dll':['XGameRuntimeInitialize','XGameRuntimeUninitialize'],
+        'xgameruntime.dll':['XGameRuntimeInitialize','XGameRuntimeUninitialize','XUserGetId'],
         'lab.dll':['SubmitFrame']}
 idata = bytearray(20*(len(libs)+1))
 source = (root/'frame.s').read_text()
@@ -15,7 +15,13 @@ source = source.replace(' mov $32768,%ecx', ''' call XMemIsToolsMemAvailable
  call XMemAllocDefault
  test %rax,%rax
  je fail
- mov %rax,%rcx
+ mov %rax,%rbx
+ mov %rax,%rdx
+ mov $1,%ecx
+ call XUserGetId
+ test %eax,%eax
+ jne fail
+ mov %rbx,%rcx
  xor %edx,%edx
  call XMemFreeDefault
  mov $32768,%ecx''')
