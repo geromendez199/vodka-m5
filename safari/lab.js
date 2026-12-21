@@ -9,8 +9,10 @@ function surface() {
   canvas = next;
   return next;
 }
-function preview() {
+function preview(h=720) {
   const c = surface().getContext('2d');
+  canvas.width=h*16/9; canvas.height=h;
+  c.scale(h/720,h/720);
   const sky = c.createLinearGradient(0,0,0,720);
   ['#241249','#a13781','#ff936f','#281843','#100e2d'].forEach((color,i)=>sky.addColorStop(i/4,color));
   return t => {
@@ -38,12 +40,13 @@ function preview() {
 }
 preview()(0);
 const code = `
-@group(0) @binding(0) var<uniform> seconds: f32;
+@group(0) @binding(0) var<uniform> params: vec2f;
 @vertex fn vertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
   return vec4f(f32((i<<1u)&2u)*2.-1., f32(i&2u)*2.-1.,0.,1.);
 }
 @fragment fn fragment(@builtin(position) p:vec4f)->@location(0) vec4f {
-  let uv=(p.xy-vec2f(640.,420.))/720.;
+  let seconds=params.x;
+  let uv=p.xy/params.y-vec2f(640.,420.)/720.;
   let x=abs(uv.x);
   var col=mix(vec3f(.13,.06,.28),vec3f(1.,.45,.38),smoothstep(-.59,0.,uv.y));
   let r=length(uv+vec2f(0.,.16));
@@ -84,14 +87,21 @@ async function graphics() {
     let failed=false;
     d.lost.then(()=>failed=true);
     d.onuncapturederror=()=>failed=true;
-    return {close:()=>d.destroy(),async draw(t){
+    const pending=[];
+    return {close:()=>d.destroy(),async flush(){
+      await Promise.all(pending);
+      pending.length=0;
       if(failed) throw Error('GPU perdida');
-      d.queue.writeBuffer(buffer,0,new Float32Array([t/1000]));
+    },async draw(t){
+      // Limit outstanding work without draining the queue every frame.
+      if(pending.length===2) await pending.shift();
+      if(failed) throw Error('GPU perdida');
+      d.queue.writeBuffer(buffer,0,new Float32Array([t/1000,canvas.height]));
       const enc=d.createCommandEncoder();
       const pass=enc.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store',clearValue:[0,0,0,1]}]});
       pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();
       d.queue.submit([enc.finish()]);
-      await d.queue.onSubmittedWorkDone();
+      pending.push(d.queue.onSubmittedWorkDone().catch(()=>{failed=true}));
       if(failed) throw Error('GPU perdida');
     }};
   } catch(e){d.destroy();throw e}
@@ -101,8 +111,21 @@ async function checks(){
     // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
     const bytes=[0,97,115,109,1,0,0,0,1,7,1,96,2,127,127,1,127,3,2,1,0,7,7,1,3,97,100,100,0,0,10,9,1,7,0,32,0,32,1,106,11];
     const {instance}=await WebAssembly.instantiate(new Uint8Array(bytes));
-    $('wasm').textContent=instance.exports.add(19,23)===42?'Ejecutado':'Error';
+    const add=instance.exports.add;
+    let x=0;
+    const begin=performance.now();
+    for(let i=0;i<1000000;i++) x=add(x,1);
+    if(x!==1000000) throw Error();
+    $('wasm').textContent='1 M sumas · '+(performance.now()-begin).toFixed(1)+' ms';
   }catch{$('wasm').textContent='No disponible'}
+  try{
+    const memory=new WebAssembly.Memory({initial:16,maximum:512});
+    memory.grow(496);
+    const data=new Uint8Array(memory.buffer);
+    for(let i=0;i<data.length;i+=4096) data[i]=1+(i/4096)%251;
+    for(let i=0;i<data.length;i+=4096) if(data[i]!==1+(i/4096)%251) throw Error();
+    $('memory').textContent='32 MiB verificados';
+  }catch{$('memory').textContent='Sin verificar'}
   try{
     const dir=await navigator.storage.getDirectory(), name=crypto.randomUUID();
     const f=await dir.getFileHandle(name,{create:true});
@@ -124,46 +147,114 @@ document.querySelector('input').onchange=async e=>{
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelled=true});
 const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+const steady=()=>$('plan').value==='steady';
+function resetButton(){
+  $('start').textContent=steady()?'Iniciar · 3 s + 60 s':'Iniciar prueba · 27 s';
+}
+$('plan').onchange=()=>{
+  resetButton();
+  $('status').textContent=steady()?'Referencia de 3 s y 60 s continuos a 720p en seis tramos.':'Referencia de 3 s y 6 s por resolución.';
+};
+function summary(samples){
+  const sorted=[...samples].sort((a,b)=>a-b);
+  return {fps:1000*samples.length/samples.reduce((a,b)=>a+b,0),p95:sorted[Math.ceil(samples.length*.95)-1]};
+}
+function row(label,samples){
+  const {fps,p95}=summary(samples);
+  $('rows').insertAdjacentHTML('beforeend','<tr><td>'+label+'</td><td style="--bar:'+Math.min(100,fps/1.2)+'%">'+fps.toFixed(1)+'</td><td>'+p95.toFixed(1)+'</td></tr>');
+  report+='\n'+label+' · '+fps.toFixed(1)+' FPS · P95 '+p95.toFixed(1)+' ms';
+  $('tail').textContent=p95.toFixed(1);
+  return fps;
+}
+function ensureActive(){
+  if(cancelled || document.hidden) throw Error('cancelled');
+}
+async function measure(duration,offset,draw,split=false){
+  const samples=[];
+  let first=await frame(), last=first, updated=-250, from=0, part=1;
+  while(last-first<duration){
+    ensureActive();
+    if(draw) await draw(last-first);
+    const now=await frame();
+    ensureActive();
+    samples.push(now-last);
+    last=now;
+    const elapsed=last-first;
+    if(elapsed-updated>=250 || elapsed>=duration){
+      bar.value=offset+elapsed;
+      $('time').textContent=Math.floor((offset+elapsed)/1000)+' s';
+      $('fps').textContent=(samples.length*1000/elapsed).toFixed(1);
+      updated=elapsed;
+    }
+    if(split && elapsed>=part*10000){
+      row((part-1)*10+'–'+part*10+' s',samples.slice(from));
+      from=samples.length;
+      part++;
+    }
+  }
+  return samples;
+}
 $('start').onclick=async()=>{
   if(active){cancelled=true;return}
   active=true;cancelled=false;
+  const long=steady();
+  $('plan').disabled=$('power').disabled=true;
   $('start').textContent='Cancelar';
   $('share').hidden=true;
-  $('fps').textContent=$('tail').textContent='—';$('time').textContent='0 s';bar.value=0;
+  $('results').hidden=true;
+  $('rows').innerHTML='';
+  $('fps').textContent=$('tail').textContent='—';
+  $('time').textContent='0 s';bar.max=long?63000:27000;bar.value=0;
   $('status').textContent='Comprobando el dispositivo…';
   let engine;
   try{
     await checks();
+    ensureActive();
+    $('mode').textContent='Referencia · sin dibujo';
+    $('gpu').textContent='Sin probar';
+    $('status').textContent='Midiendo el ritmo de Safari sin dibujar…';
+    const baseline=await measure(3000,0);
     try{
-      engine=await graphics();await engine.draw(0);
-      $('gpu').textContent='Dibujo ejecutado';$('mode').textContent='WebGPU · 720p';
+      engine=await graphics();await engine.draw(0);await engine.flush();
+      $('gpu').textContent='Dibujo ejecutado';
     }catch{
-      engine?.close();engine={draw:preview()};
-      $('gpu').textContent='Sin verificar';$('mode').textContent='Canvas 2D · 720p';
+      engine?.close();engine=null;
+      $('gpu').textContent='Sin verificar';
     }
-    $('status').textContent='Midiendo… Mantené esta pestaña visible.';
-    const samples=[];
-    let first=await frame(), last=first;
-    while(last-first<10000){
-      if(cancelled)throw Error();
-      await engine.draw(last-first);
-      const now=await frame();
-      if(cancelled)throw Error();
-      samples.push(now-last);last=now;
-      bar.value=last-first;
-      $('time').textContent=Math.floor((last-first)/1000)+' s';
-      $('fps').textContent=(samples.length*1000/(last-first)).toFixed(1);
+    const api=engine?'WebGPU':'Canvas 2D';
+    report='VODKA Safari Lab v2 · '+api+' · Bajo consumo '+$('power').value;
+    $('results').hidden=false;
+    const reference=row('Referencia',baseline);
+    const levels=long?[720]:[360,540,720,1080];
+    const duration=long?60000:6000;
+    const rates=[];
+    for(const [i,h] of levels.entries()){
+      ensureActive();
+      $('mode').textContent=api+' · '+h+'p';
+      $('status').textContent=long?'Midiendo estabilidad a 720p…':'Resolución '+(i+1)+' de 4 · '+h+'p';
+      $('tail').textContent='—';
+      canvas.width=h*16/9;canvas.height=h;
+      const draw=engine?engine.draw:preview(h);
+      await draw(0);
+      await engine?.flush();
+      const samples=await measure(duration,3000+i*duration,draw,long);
+      await engine?.flush();
+      ensureActive();
+      rates.push(row(h+'p',samples));
     }
-    samples.sort((a,b)=>a-b);
-    $('tail').textContent=samples[Math.ceil(samples.length*.95)-1].toFixed(1);
-    report='VODKA Safari Lab · '+$('mode').textContent+' · '+$('fps').textContent+' FPS · P95 '+$('tail').textContent+' ms · WebAssembly '+$('wasm').textContent+' · Almacenamiento '+$('disk').textContent;
-    $('status').textContent='Prueba completa. '+report;
+    report+='\nWasm '+$('wasm').textContent+' · '+$('memory').textContent+' · Almacenamiento '+$('disk').textContent;
+    const close=rates.every(f=>Math.abs(f-reference)<reference*.05);
+    $('status').textContent=close?'Ritmo cercano a la referencia (±5 %). Repetí con el otro modo de consumo para comparar.':'Prueba terminada. Compará los FPS y el P95 con la referencia.';
+    $('status').textContent+=' Bajo consumo registrado · '+$('power').value;
     $('share').hidden=false;
   }catch{
     $('fps').textContent=$('tail').textContent='—';bar.value=0;
+    $('results').hidden=true;
     $('status').textContent=cancelled?'Prueba cancelada. Volvé a iniciarla.':'Se interrumpió el dibujo. Reintentá la prueba.';
   }finally{
-    engine?.close?.();active=false;$('start').textContent='Repetir prueba · 10 s';
+    engine?.close?.();active=false;
+    $('plan').disabled=$('power').disabled=false;
+    resetButton();
   }
 };
 $('share').onclick=async()=>{
