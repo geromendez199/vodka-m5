@@ -1,8 +1,8 @@
 // D3D12-style compute list, two raw storage buffers. Barriers separate passes.
 const UAV=8,SRC=0x800,DST=0x400,SRV=0x40;
-import {ramp,invert} from './binary-code.mjs';
+import {ramp,invert,ramp66,invert66} from './binary-code.mjs';
 import {binaryShader} from './binary.mjs';
-export function computeSource(negative=false){return binaryShader(negative?invert:ramp)}
+export function computeSource(negative=false,modern=true){return binaryShader(modern?(negative?invert66:ramp66):(negative?invert:ramp))}
 function check(ok){if(!ok)throw Error('Comando de cómputo incompatible')}
 export class ComputeList{
  constructor(device){
@@ -38,8 +38,12 @@ export class ComputeList{
    dispatch(pass);pass.end();
  }
  ResourceBarrier(r,before,after){
-   check(this.buffers.has(r)&&r.state===before&&before===UAV&&after===SRC);
+   check(this.buffers.has(r)&&r.state===before&&before===UAV&&(after===SRC||after===SRV));
    r.state=after;
+ }
+ CopyResource(dst,src){
+   check(dst.size===src.size);
+   this.CopyBufferRegion(dst,0,src,0,src.size);
  }
  CopyBufferRegion(dst,to,src,from,n){
    check(this.buffers.has(dst)&&this.buffers.has(src)&&dst.state===DST&&src.state===SRC);
@@ -48,24 +52,29 @@ export class ComputeList{
  }
  destroy(){for(const r of this.buffers)r.gpu.destroy();this.buffers.clear()}
 }
-export async function compute(device,data,indirect=false,negative=false){
+export async function compute(device,data,indirect=false,negative=false,modern=true,chain=false){
  const list=new ComputeList(device),U=GPUBufferUsage,n=data.byteLength;
  try{
-   const module=device.createShaderModule({code:computeSource(negative)});
-   list.SetPipelineState(await device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint:'main'}}));
-   const input=list.buffer(n,SRV,U.STORAGE|U.COPY_DST);
-   const output=list.buffer(n,UAV,U.STORAGE|U.COPY_SRC);
-   const read=list.buffer(n,DST,U.MAP_READ|U.COPY_DST);
+   let input=list.buffer(n,SRV,U.STORAGE|U.COPY_DST),args;
    device.queue.writeBuffer(input.gpu,0,data);
-   list.SetComputeRootDescriptorTable(0,input);
-   list.SetComputeRootDescriptorTable(1,output);
    if(indirect){
-     const args=list.buffer(16,0x200,U.COPY_DST|U.INDIRECT);
+     args=list.buffer(16,0x200,U.COPY_DST|U.INDIRECT);
      device.queue.writeBuffer(args.gpu,4,new Uint32Array([16,8,1]));
-     list.ExecuteIndirect({type:2,stride:12},1,args,4);
-   }else list.Dispatch(16,8,1);
-   list.ResourceBarrier(output,UAV,SRC);
-   list.CopyBufferRegion(read,0,output,0,n);
+   }
+   const passes=chain?[false,true]:[negative];
+   for(const [index,mode] of passes.entries()){
+     const module=device.createShaderModule({code:computeSource(mode,modern)});
+     list.SetPipelineState(await device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint:'main'}}));
+     const output=list.buffer(n,UAV,U.STORAGE|U.COPY_SRC);
+     list.SetComputeRootDescriptorTable(0,input);
+     list.SetComputeRootDescriptorTable(1,output);
+     if(indirect)list.ExecuteIndirect({type:2,stride:12},1,args,4);
+     else list.Dispatch(16,8,1);
+     list.ResourceBarrier(output,UAV,index===passes.length-1?SRC:SRV);
+     input=output;
+   }
+   const read=list.buffer(n,DST,U.MAP_READ|U.COPY_DST);
+   list.CopyResource(read,input);
    device.queue.submit([list.encoder.finish()]);
    await read.gpu.mapAsync(GPUMapMode.READ);
    const bytes=new Uint8Array(read.gpu.getMappedRange()).slice();

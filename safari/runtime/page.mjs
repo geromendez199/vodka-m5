@@ -90,11 +90,14 @@ $('input').onchange=async event=>{
  $('result').textContent='Leyendo la tabla local…';
  try{
    if(file.size>64*1024*1024)throw Error('El límite es de 64 MiB.');
-   const r=audit(new Uint8Array(await file.arrayBuffer()));
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   const r=audit(bytes),needs=requirements(bytes,r);
    const libs=Object.entries(r.libraries).sort((a,b)=>b[1].length-a[1].length);
    $('result').textContent='PE32+ x86-64 · '+r.imports+' importaciones · '+libs.length+' bibliotecas\n'+
      (r.delayed?'Además hay importaciones diferidas sin analizar.\n':'')+
-     coverage(r)+' de '+r.imports+' nombres coinciden con el perfil parcial del laboratorio.\n'+
+     coverage(r)+' de '+r.imports+' nombres coinciden con el perfil del laboratorio.\n'+
+     'Imagen en memoria · '+(needs.size/1048576).toFixed(2)+' MiB  '+needs.issues.join(' · ')+'\n'+
+     (needs.missing.length?'Primeras dependencias pendientes\n'+needs.missing.slice(0,12).join('\n')+'\n':'')+
      libs.map(([name,entries])=>name+' · '+entries.length).join('\n')+
      '\nNo se cargó ni ejecutó este programa.';
  }catch(error){$('result').textContent=String(error.message||error)}
@@ -109,17 +112,24 @@ $('dx').onchange=async event=>{
    if(file.size>4194304)throw Error('El límite es de 4 MiB.');
    const bytes=new Uint8Array(await file.arrayBuffer());
    $('metadata').textContent=(await loadShader())(1,bytes);
+   try{
+     const {calls,ops}=inspectIR(bytes);
+     $('metadata').textContent+='\n'+calls+' instrucciones CALL · '+ops.length+' operadores DXIL declarados\n'+ops.join('\n');
+   }catch{$('metadata').textContent+='\nNo se pudo decodificar el módulo LLVM'}
    try{$('metadata').textContent+='\n'+binaryShader(bytes)}catch{$('metadata').textContent+='\nFuera del perfil de traducción binaria'}
  }catch(e){$('metadata').textContent=String(e.message)}
  finally{$('dx').disabled=false}
 };
 
-import {boot,coverage} from './loader.mjs';
+import {boot,coverage,requirements} from './loader.mjs';
 import {compute,verifyFrame,computeSource} from './compute.mjs';
 $('boot').onclick=async()=>{
  const canvas=$('frame'),status=$('bootStatus');
  const draw=data=>canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data),128,64),0,0);
+ const chain=$('kernel').value==='chain';
  const negative=$('kernel').value==='invert';
+ const modern=$('model').value!=='60';
+ $('model').disabled=true;
  $('kernel').disabled=$('boot').disabled=$('save').disabled=$('restore').disabled=true;canvas.hidden=true;
  $('translated').textContent='';
  status.textContent='Ejecutando…';
@@ -131,24 +141,27 @@ $('boot').onclick=async()=>{
    $('calls').textContent='PE64 · '+report.imports+' importaciones · '+report.descriptors+' DLL · '+trace.join(' → ');
    status.textContent=steps+' instrucciones · CPU verificada';
    stage='DXIL';
-   $('translated').textContent=computeSource(negative);
+   $('translated').textContent=computeSource(negative,modern)+(chain?'\n\n// Segundo módulo\n'+computeSource(true,modern):'');
    stage='WebGPU';
    const adapter=await navigator.gpu?.requestAdapter();
    if(!adapter)throw Error('Adaptador no disponible');
    device=await adapter.requestDevice();
-   const pixels=await compute(device,data,true,negative);
-   if(negative){
+   const pixels=await compute(device,data,true,negative,modern,chain);
+   if(chain){
+     verifyFrame(pixels.map((v,i)=>i%4===3?v:255-v),true);
+   }else if(negative){
      if(!pixels.every((v,i)=>v===(i%4===3?data[i]:255-data[i])))throw Error('Error en negativo');
    }else verifyFrame(pixels,true);
    draw(pixels);
    status.textContent+=' · WebGPU verificado · ExecuteIndirect · 8192 píxeles';
  }catch(e){
    status.textContent=(stage==='WebGPU'?status.textContent+' · ':'')+stage+' sin verificar · '+e.message;
- }finally{device?.destroy();$('kernel').disabled=$('boot').disabled=false;$('save').disabled=canvas.hidden;$('restore').disabled=false}
+ }finally{device?.destroy();$('model').disabled=false;$('kernel').disabled=$('boot').disabled=false;$('save').disabled=canvas.hidden;$('restore').disabled=false}
 };
 
 import {runLocal} from './loader.mjs';
 import {player,saveFrame,restoreFrame,testAudio} from './services.mjs';
+import {inspectIR} from './bitstream.mjs';
 import {binaryShader} from './binary.mjs';
 $('localPE').onchange=async event=>{
  const file=event.target.files[0];

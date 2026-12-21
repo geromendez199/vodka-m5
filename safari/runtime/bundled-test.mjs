@@ -38,11 +38,16 @@ for(const shared of [false,true]){
    fetch:async name=>new Response(readFileSync(resolve(root,name))),
    ...globals,Worker,navigator:{gpu},document:{getElementById:node},window:{crossOriginIsolated:shared},
    ImageData:class {constructor(bytes){this.data=bytes}},setTimeout,clearTimeout,
-   atob,TextDecoder,Uint8Array,Uint8ClampedArray,SharedArrayBuffer
+   performance,atob,TextDecoder,Uint8Array,Uint8ClampedArray,SharedArrayBuffer
  });
  node('profile').value='negative';
+ for(const model of ['60','66']){
+ node('model').value=model;
+ node('kernel').value='chain';
  await node("boot").onclick();
  assert.match(node("bootStatus").textContent,/WebGPU verificado/);
+ assert.match(node('calls').textContent,/15 importaciones/);
+ }
  await node('run').onclick();
  assert.equal(workers,2);
  assert.equal(node('gpu').textContent,'699.052 bytes correctos',node('note').textContent);

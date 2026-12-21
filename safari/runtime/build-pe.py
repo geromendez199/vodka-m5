@@ -2,12 +2,16 @@
 import base64, pathlib, struct, subprocess, tempfile
 root = pathlib.Path(__file__).resolve().parent
 libs = {'xmem.dll':['XMemAlloc','XMemFree','XMemAllocDefault','XMemFreeDefault','XMemIsToolsMemAvailable'],
-        'xgameruntime.dll':['XGameRuntimeInitialize','XGameRuntimeUninitialize','XUserGetId'],
+        'xgameruntime.dll':['XGameRuntimeInitialize','XGameRuntimeUninitialize','XUserGetId','XUserFindUserById','XUserGetState'],
+        'kernel32.dll':['GetProcessHeap','HeapAlloc','HeapFree','QueryPerformanceFrequency'],
         'lab.dll':['SubmitFrame']}
 idata = bytearray(20*(len(libs)+1))
 source = (root/'frame.s').read_text()
 # PE-only check of the retail memory profile and temporary allocation.
-source = source.replace(' mov $32768,%ecx', ''' call XMemIsToolsMemAvailable
+source = source.replace(' mov $32768,%ecx', ''' call clock_test
+ test %eax,%eax
+ je fail
+ call XMemIsToolsMemAvailable
  test %eax,%eax
  jne fail
  mov $64,%ecx
@@ -21,10 +25,40 @@ source = source.replace(' mov $32768,%ecx', ''' call XMemIsToolsMemAvailable
  call XUserGetId
  test %eax,%eax
  jne fail
+ mov (%rbx),%rcx
+ mov %rbx,%rdx
+ call XUserFindUserById
+ test %eax,%eax
+ jne fail
+ mov (%rbx),%rcx
+ mov %rbx,%rdx
+ call XUserGetState
+ test %eax,%eax
+ jne fail
  mov %rbx,%rcx
  xor %edx,%edx
  call XMemFreeDefault
  mov $32768,%ecx''')
+source += '''
+clock_test:
+ push %rbx
+ sub $32,%rsp
+ call GetProcessHeap
+ mov %rax,%rcx
+ mov $8,%edx
+ mov $8,%r8d
+ call HeapAlloc
+ mov %rax,%rbx
+ mov %rax,%rcx
+ call QueryPerformanceFrequency
+ mov %rbx,%r8
+ mov $1,%ecx
+ xor %edx,%edx
+ call HeapFree
+ add $32,%rsp
+ pop %rbx
+ ret
+'''
 def append(blob, alignment=1):
     idata.extend(bytes(-len(idata)%alignment))
     pos = len(idata)

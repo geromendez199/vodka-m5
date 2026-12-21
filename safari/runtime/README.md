@@ -1,4 +1,4 @@
-# Lab 12 · Texturas de VODKA
+# Lab 13 · Texturas de VODKA
 
 Abrí **Menú → Probar shaders de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
 
@@ -82,3 +82,11 @@ La prueba PE64 ahora consume dos contenedores DXBC con DXIL compilados por DXC. 
 La entrada Ejecutar PE64 local interpreta al elegir un archivo. El inspector anterior sigue siendo de solo lectura. Límites de ejecución de 16 MiB para la imagen, 50.000 instrucciones y 128 llamadas. Admite retorno de EAX sin SubmitFrame y saltos JE/JNE cercanos. No implementa el entorno Win32 general, excepciones, TLS, DLL comerciales ni acceso nativo. Ejecutá `sh local-test.sh` para construir un segundo PE64 que retorna 42. La comprobación de la imagen de referencia conserva la comparación con la salida nativa.
 
 El perfil Player utiliza los identificadores locales de xuser.rs. Cuatro adaptadores directos consultan XUserGetId, XUserGetLocalId, XUserGetIsGuest y XUserGetState con handle 1. Sin interfaces COM ni autenticación. El botón de audio entrega un bloque PCM16 mono a Web Audio. Guardar conserva un cuadro RGBA en localStorage por perfil. No son implementaciones de las ABI de XAudio2 ni XGameSave. Las descripciones de versiones anteriores reflejan las restricciones de cada entrega.
+
+## Lab 13 · Windows, usuario local y cómputo encadenado
+
+La prueba PE64 usa 15 importaciones de cuatro bibliotecas. El intérprete admite CALL y RET internos con retorno verificado, registros extendidos, lecturas del heap y más operaciones enteras. win.mjs implementa 13 adaptadores locales de kernel32 para memoria, reloj, identificadores virtuales y último error. El perfil Player permite buscar al usuario por ID global o local y duplicar su identificador. No conecta con cuentas de consola.
+
+El traductor acepta las variantes de cómputo 6.0 y 6.6 generadas por dxil-build.sh, incluidos los operadores createHandleFromBinding y annotateHandle para el diseño de recursos de frame.hlsl. En el modo de dos pasos el primer destino UAV pasa a ser entrada SRV del segundo despacho. CopyResource copia el resultado a un búfer de lectura de igual tamaño. Las pruebas verifican 12 combinaciones de modelo, efecto y despacho con DAWN. Los identificadores del laboratorio son virtuales. No hay compatibilidad general con la ABI de Windows o D3D12.
+
+Para reproducir la medición externa, ejecutá `node corpus.mjs /ruta/a/v0.8.1` con la distribución de Windows descomprimida. El script inspecciona los archivos sin ejecutarlos. En los dos ejecutables se reconocieron 11 nombres de importación por archivo. La imagen en memoria de ambos supera 16 MiB y requiere TLS. Faltan 376 importaciones en vodka.exe y 400 en vodka-launcher.exe. Se decodificaron registros CALL de 97 módulos LLVM. Ninguno de esos módulos coincide con el perfil traducible. La prueba externa no incluye archivos de juegos.

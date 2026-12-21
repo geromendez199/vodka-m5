@@ -31,3 +31,26 @@ if(process.env.LOCAL_PE){
  console.log('Independent PE64 returned 42');
 }
 console.log('Binary DXIL, user getters, frame storage and PCM OK');
+import {kernel,names} from './win.mjs';
+import {lookupNames} from './services.mjs';
+const apiWin=kernel(heap);
+for(const name of lookupNames){
+ assert.equal(userCall(name,heap,name==='XUserFindUserById'?player.id:1n,p),0);
+ assert.equal(v.getBigUint64(0,true),1n);
+}
+const alloc=apiWin('HeapAlloc',1n,8n,16n);
+heap.view(alloc)[0]=99;
+const resized=apiWin('HeapReAlloc',1n,8n,BigInt(alloc),32n);
+assert.equal(heap.view(resized)[0],99);
+assert.equal(heap.view(resized)[31],0);
+assert.equal(apiWin('HeapSize',1n,0n,BigInt(resized)),32);
+assert.equal(apiWin('HeapFree',1n,0n,BigInt(resized)),1);
+assert.equal(apiWin('HeapFree',1n,0n,BigInt(resized)),0);
+assert.equal(apiWin('GetLastError'),6);
+apiWin('SetLastError',42n);
+assert.equal(apiWin('GetLastError'),42);
+assert.equal(apiWin('QueryPerformanceFrequency',p),1);
+assert.equal(v.getBigUint64(0,true),1000000n);
+assert.equal(apiWin('QueryPerformanceCounter',p),1);
+for(const name of names.filter(x=>x.startsWith('Get')&&x!=='GetLastError'))assert(apiWin(name)>=0);
+console.log('Win32 heap, clock, identifiers, errors and user lookup OK');

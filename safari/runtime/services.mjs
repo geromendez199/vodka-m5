@@ -1,9 +1,12 @@
 export const userNames=['XUserGetLocalId','XUserGetId','XUserGetIsGuest','XUserGetState'];
 // Offline identity values from larp-hle/modules/xuser.rs. No Xbox Live access.
+export const lookupNames=['XUserFindUserByLocalId','XUserFindUserById','XUserDuplicateHandle'];
 export const player={name:'Player',local:1n,id:0x9000000000001n};
 export function userCall(name,heap,handle,ptr){
- if(handle!==1n)return 0x89245104;
+ const expected=name==='XUserFindUserById'?player.id:player.local;
+ if(handle!==expected)return 0x89245104;
  const bytes=heap.view(Number(ptr)),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+ if(lookupNames.includes(name)){v.setBigUint64(0,1n,true);return 0}
  switch(name){
  case 'XUserGetLocalId':v.setBigUint64(0,player.local,true);break;
  case 'XUserGetId':v.setBigUint64(0,player.id,true);break;

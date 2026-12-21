@@ -17,18 +17,19 @@ aside{border-top:1px solid #484563;padding:15px 0;margin-top:28px}#result{white-
 select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #635584;padding:11px;margin-top:12px;border-radius:12px}select:disabled{opacity:.7}
 [hidden]{display:none!important}#localView{max-height:55vh;object-fit:contain;margin:14px auto}#png{display:block;padding:12px 0}</style>
 <main>
-<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 12</span></header>
+<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 13</span></header>
 <aside id="runtime">
 <h2>PE64 → x86-64 → WebGPU</h2>
-<p>El cargador lee tres DLL de la tabla de importaciones. El programa incluido reserva memoria, genera una imagen y libera el bloque. WebGPU aplica el efecto elegido y la CPU verifica cada píxel. Si WebGPU no está disponible, queda visible la imagen de CPU.</p>
-<select id="kernel" aria-label="Programa de cómputo"><option value="ramp">DXIL · Degradado azul</option><option value="invert">DXIL · Negativo</option></select>
+<p>El cargador lee cuatro DLL de la tabla de importaciones. El programa incluido reserva memoria, genera una imagen y libera el bloque. WebGPU aplica el efecto elegido y la CPU verifica cada píxel. Si WebGPU no está disponible, queda visible la imagen de CPU.</p>
+<select id="model" aria-label="Modelo de shader"><option value="66">Shader Model 6.6</option><option value="60">Shader Model 6.0</option></select>
+<select id="kernel"  aria-label="Programa de cómputo"><option value="chain">Dos pasos · Degradado y negativo</option><option value="ramp">DXIL · Degradado azul</option><option value="invert">DXIL · Negativo</option></select>
 <button id="boot">Ejecutar PE64 de prueba</button>
 <canvas id="frame" width="128" height="64" hidden aria-label="Degradado del programa de prueba"></canvas>
 <p id="bootStatus" role="status"></p>
 <details><summary>Ver WGSL generado desde DXIL binario</summary><pre style="overflow:auto" id="translated"></pre></details>
 <p id="calls" style="overflow-wrap:anywhere"></p>
 <details><summary>Player · audio y guardado local</summary><p>Perfil sin conexión. Guardar reemplaza el cuadro anterior en este navegador.</p><button id="audio">Probar audio PCM</button><button id="save" disabled>Guardar cuadro</button><button id="restore">Recuperar cuadro</button><p role="status" id="service"></p></details>
-<details><summary>Alcance de la prueba</summary><p>Ocho llamadas de usuario, memoria y ciclo de vida de Xbox con soporte parcial. SubmitFrame es una función propia. La lista de cómputo usa comandos inspirados en D3D12 con dos shaders traducidos desde binarios de DXC con el mismo diseño de recursos. No ejecuta juegos comerciales.</p></details>
+<details><summary>Alcance de la prueba</summary><p>El programa usa diez llamadas de Xbox y cuatro de Windows en un entorno local. SubmitFrame es una función propia. La lista de cómputo usa comandos inspirados en D3D12 con dos shaders traducidos desde binarios de DXC con el mismo diseño de recursos. No ejecuta juegos comerciales.</p></details>
 </aside>
 <h1>Shaders de VODKA</h1>
 <a href="#local">Abrir una textura DDS propia ↓</a>
@@ -55,7 +56,7 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <select id="comparison" disabled aria-label="Comparar con el original"><option value="full">Efecto completo</option><option value="half">Mezcla al 50 %</option><option value="difference">Diferencia absoluta por canal</option></select>
 <canvas id="localView" hidden aria-label="Vista de la textura local"></canvas>
 <p id="localStatus" role="status"></p><a hidden download="vodka.png" id="png">Guardar PNG ↓</a></aside>
-<aside><h2>Inspeccionar DXIL</h2><p>Metadatos de un contenedor DXBC de hasta 4 MiB. El archivo queda en tu dispositivo y no se ejecuta.</p>
+<aside><h2>Inspeccionar DXIL</h2><p>Inspección de llamadas y metadatos de un contenedor DXBC de hasta 4 MiB. El archivo queda en tu dispositivo y no se ejecuta.</p>
 <label>Elegir shader<input type="file" id="dx"></label><pre style="white-space:pre-wrap;overflow-wrap:anywhere" role="status" id="metadata"></pre></aside>
 <aside>
 <h2>¿Qué falta para arrancar?</h2>
@@ -66,5 +67,5 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <p role="status" id="result"></p>
 <h2>Ejecutar PE64 local</h2><p>El archivo elegido se interpreta al seleccionarlo. Hasta 16 MiB y 50.000 instrucciones. Solo admite un conjunto reducido de instrucciones e importaciones. No admite juegos comerciales ni llama al sistema operativo.</p><label>Elegir e interpretar PE64<input type="file" id="localPE"></label><p id="peStatus" role="status"></p>
 </aside><p><a href="https://github.com/geromendez199/vodka-m5/tree/main/safari/runtime">Código y compilación</a> · <a href="./credits.txt">Licencias</a></p></main>
-<script src="probe.js?v=12"></script>
+<script src="probe.js?v=13"></script>
 </html>

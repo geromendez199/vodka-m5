@@ -29,12 +29,18 @@ if(process.env.DAWN){
    const list=new ComputeList(device);
    assert.throws(()=>list.Dispatch(1,1,1));
    assert.throws(()=>list.CopyBufferRegion({},0,{},0,4));
-   const direct=await compute(device,data);
+   for(const modern of [true,false]){
+   const direct=await compute(device,data,false,false,modern);
    verifyFrame(direct,true);
-   assert.deepEqual(await compute(device,data,true),direct);
+   assert.deepEqual(await compute(device,data,true,false,modern),direct);
+   for(const indirect of [false,true]){
+     const chained=await compute(device,data,indirect,false,modern,true);
+     assert.deepEqual(chained,direct.map((v,i)=>i%4===3?v:255-v));
+   }
    const expected=data.map((v,i)=>i%4===3?v:255-v);
-   for(const indirect of [false,true])assert.deepEqual(await compute(device,data,indirect,true),expected);
-   console.log('DXIL binary → WGSL, 2 shaders × 2 dispatch modes OK');
+   for(const indirect of [false,true])assert.deepEqual(await compute(device,data,indirect,true,modern),expected);
+   }
+   console.log('DXIL binary → WGSL, 2 models × 3 pipelines × 2 dispatch modes OK');
    assert.throws(()=>list.ExecuteIndirect({type:2,stride:12},1,{},0));
    console.log('WebGPU dispatch verified');
  }finally{device.destroy()}
@@ -43,9 +49,9 @@ import {boot,mapPE,coverage} from './loader.mjs';
 import fixture from './frame-pe.mjs';
 const loaded=boot();
 assert.deepEqual(loaded.data,data);
-assert.deepEqual(loaded.trace,[trace[0],'XMemIsToolsMemAvailable','XMemAllocDefault','XUserGetId','XMemFreeDefault',...trace.slice(1)]);
-assert.equal(coverage(loaded.report),9);
-assert.equal(loaded.report.descriptors,3);
+assert.deepEqual(loaded.trace,[trace[0],'GetProcessHeap','HeapAlloc','QueryPerformanceFrequency','HeapFree','XMemIsToolsMemAvailable','XMemAllocDefault','XUserGetId','XUserFindUserById','XUserGetState','XMemFreeDefault',...trace.slice(1)]);
+assert.equal(coverage(loaded.report),15);
+assert.equal(loaded.report.descriptors,4);
 const mutate=(offset,n)=>{
  const bad=fixture.slice();
  new DataView(bad.buffer).setUint32(offset,n,true);

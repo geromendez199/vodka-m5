@@ -8,13 +8,13 @@ export function bitcode(data){
    const p=u(32+i*4);
    if(u(p)!==0x4c495844)continue;
    const start=p+16+u(p+24),end=start+u(p+28);
-   check(u(p+8)===0x50060&&u(p+16)===0x4c495844&&start>=p+32&&end<=p+8+u(p+4)&&end<=data.length&&end-start<=16384&&u(start)===0xdec04342);
+   check([0x50060,0x50066,0x60,0x66].includes(u(p+8))&&u(p+16)===0x4c495844&&start>=p+32&&end<=p+8+u(p+4)&&end<=data.length&&end-start<=524288&&u(start)===0xdec04342);
    return data.subarray(start,end);
  }
  throw Error('Falta DXIL');
 }
 export function records(bytes){
- let pos=32,budget=50000;
+ let pos=32,budget=800000;
  const result=[],global=new Map();
  function bits(n){
    check(n>=0&&n<=32&&pos+n<=bytes.length*8);
@@ -25,16 +25,21 @@ export function records(bytes){
  function vbr(n){
    check(n>=2&&n<=32);
    const high=2**(n-1);
-   let x=0;
-   for(let shift=0;shift<53;shift+=n-1){
+   let x=0,large;
+   for(let shift=0;shift<64;shift+=n-1){
      const part=bits(n);
-     x+=(part%high)*2**shift;
-     if(part<high){check(Number.isSafeInteger(x));return x}
+     if(shift+n-1>53)large=(large??BigInt(x))+(BigInt(part%high)<<BigInt(shift));
+     else x+=(part%high)*2**shift;
+     if(part<high){
+       if(large===undefined)return x;
+       check(large<1n<<64n);
+       return large<=BigInt(Number.MAX_SAFE_INTEGER)?Number(large):large;
+     }
    }
    check(false);
  }
  function many(n,fn){
-   check(n<=4096&&(budget-=n)>=0);
+   check(Number.isInteger(n)&&n<=4096&&(budget-=n)>=0);
    return Array.from({length:n},fn);
  }
  function spec(){
@@ -76,7 +81,7 @@ export function records(bytes){
      }else{
        const def=defs[op-4];check(def);
        for(let i=0;i<def.length;i++){
-         if(def[i])row.push(def[i]());
+         if(def[i]){check(--budget>0);row.push(def[i]());}
          else{
            check(i===def.length-2&&def[i+1]);
            row.push(...many(vbr(6),def[++i]));
@@ -90,4 +95,10 @@ export function records(bytes){
  }
  block(-1,2,bytes.length*8,0);
  return result;
+}
+export function inspectIR(bytes){
+ const rows=records(bitcode(bytes));
+ const ops=rows.filter(r=>r[0]===14&&r[1]===1&&r.length<128)
+   .map(r=>String.fromCharCode(...r.slice(3))).filter(s=>s.startsWith('dx.op.'));
+ return {calls:rows.filter(r=>r[0]===12&&r[1]===34).length,ops};
 }
