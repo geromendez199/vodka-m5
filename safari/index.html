@@ -14,7 +14,7 @@ small,b,output{font:bold 12px ui-monospace,monospace;letter-spacing:.06em}
 small,#speed{color:#deff65}#speed{font:italic 900 44px/1 system-ui;letter-spacing:-2px}#readout{margin-top:8px;text-shadow:0 1px 5px #131322}
 #map{background:#151333dd;border:1px solid #ffffff66;border-radius:50%;width:104px;height:104px}
 button,a{border:1px solid #ffffff59;border-radius:16px;background:#15142dd9;color:white;font:700 15px system-ui;padding:13px 16px;text-decoration:none;cursor:pointer;touch-action:none}
-button:active,.held{background:white!important;color:#13102e!important;transform:scale(.96)}
+button:disabled{opacity:.45}.drive{touch-action:none;-webkit-touch-callout:none}button:active,.held{background:white!important;color:#13102e!important;transform:scale(.96)}
 .drive{width:clamp(58px,16vw,86px);height:76px;font-size:30px;box-shadow:inset 0 -4px #0003}
 .go{background:#deff65;color:#181331;border-color:transparent}.stop{color:#ff9c9f}
 #menu{position:absolute;top:calc(max(16px,env(safe-area-inset-top)) + 112px);right:max(16px,env(safe-area-inset-right));font-size:13px;padding:10px 14px}
@@ -25,21 +25,21 @@ dialog::backdrop{background:#0c072daa}dialog button,dialog a{display:block;text-
 </style>
 <canvas id="scene"></canvas>
 <div id="hud">
-<header><div><small>◢ VODKA / SAFARI LAB 03</small><h1>Bahía Solar</h1><div id="readout"><span id="speed">0</span> <b>KM/H</b><br><output id="fps">Iniciando…</output></div></div>
+<header><div><small>◢ VODKA / LAB 03.1</small><h1>Bahía Solar</h1><div id="readout"><span id="speed">0</span> <b>KM/H</b><br><output id="fps">Iniciando…</output></div></div>
 <canvas id="map" width="208" height="208" aria-label="Mapa de la ciudad"></canvas></header>
 <button id="menu">☰ Menú</button>
 <div id="hint">Mantené ▲ para acelerar · ▼ frena y retrocede</div>
 <footer><nav><button class="drive" data-key="left" aria-label="Izquierda">‹</button><button class="drive" data-key="right" aria-label="Derecha">›</button></nav>
 <nav><button class="drive stop" data-key="down" aria-label="Freno y reversa">▼</button><button class="drive go" data-key="up" aria-label="Acelerar">▲</button></nav></footer>
 </div>
-<dialog id="panel"><small>SAFARI LAB / 03</small><h2 id="title">Bahía Solar</h2>
-<p id="info"></p>
+<dialog id="panel"><small>LAB / 03.1</small><h2 id="title">Bahía Solar</h2>
+<small id="bridge">Comprobando WebAssembly…</small><p id="info"></p>
 <button id="resume" class="go">Seguir manejando</button>
 <button id="bench">Recorrido automático · 60 s</button>
 <button id="memory">Probar memoria · hasta 64 MiB</button>
 <button id="share" hidden>Compartir informe</button>
 <button id="reset">Volver a la salida</button>
 <a href="v2.html">Abrir pruebas de la v2 ↗</a>
-<p>Flechas o WASD. Mando estándar con palanca izquierda y gatillos. Pulsá un botón del mando para conectarlo.</p></dialog>
-<script src="city.js"></script>
+<p>En conducción libre la rutina de velocidad usa WebAssembly cuando está disponible. El recorrido automático sigue una trayectoria fija. Flechas o WASD. Mando estándar con palanca izquierda y gatillos. Pulsá un botón del mando para conectarlo.</p></dialog>
+<script src="city.js?v=31"></script>
 </html>

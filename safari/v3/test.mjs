@@ -27,3 +27,21 @@ for(const t of [15,30,45,60]){
  const a=tour(t-.001),b=tour(t);
  assert(Math.hypot(a.x-b.x,a.z-b.z)<.01);
 }
+
+import guest from './guest.mjs';
+import {entry,compileVelocity,translate} from './bridge.mjs';
+import {nativeVelocity} from './motion.mjs';
+const velocity=await compileVelocity(guest);
+for(const f of [24,30,60,120]){
+  const car=spawn(),control=spawn();
+  for(let i=0;i<60*f;i++){
+    const pedal=Math.sin(i*.011), steer=Math.cos(i*.017);
+    assert.equal(velocity(car.speed,pedal,10,1/f),nativeVelocity(car.speed,pedal,10,1/f));
+    move(car,pedal,steer,1/f,velocity);
+    move(control,pedal,steer,1/f);
+  }
+  assert.deepEqual(car,control);
+}
+for(const size of [0,55,512])assert.throws(()=>entry(guest.slice(0,size)));
+for(const bytes of [[0x90],[0xf2,15,89,0,195],[0xf2,15,89,202],[0xf2,15,89,255,195]])
+  assert.throws(()=>translate(bytes));

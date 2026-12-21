@@ -1,3 +1,15 @@
+# Bahía Solar 3.1 · Safari y Chrome
+
+Abrí el [sitio privado](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site) y mirá el estado en Menú. En conducción libre, el cálculo de velocidad usa una pequeña rutina x86-64 original traducida a WebAssembly. Si falla la inicialización se conserva el cálculo en JavaScript. La vuelta automática utiliza una trayectoria fija y no evalúa la traducción.
+
+## Alcance de la traducción
+
+El módulo v3/bridge.mjs ubica la entrada de la sección ejecutable de la imagen PE32+ incluida en guest.mjs. Traduce un bloque recto de hasta doce operaciones escalares SSE2 entre XMM0–3 (ADDSD, SUBSD, MULSD y DIVSD) y un retorno. Solo representa la parte baja de cada registro y utiliza la aritmética f64 de WebAssembly. No modela excepciones, modos de redondeo ni el resto del estado de una CPU.
+
+Para regenerar la imagen desde velocity.s ejecutá `sh build-guest.sh` con GNU binutils para x86-64 con soporte i386pep. Usá `node test.mjs` desde safari/v3 para verificar la traducción y la conducción. La aplicación solo usa el ejemplo incluido.
+
+El [cargador original](../crates/larp-loader/src/lib.rs) necesita el cargador de Windows, TLS, importaciones y ejecución nativa. No hay implementación web de esas funciones aquí. Tampoco están implementadas la traducción de AVX2 o la capa de Direct3D 12. Se revisaron [ax](https://github.com/xarantolus/ax), [v86_64](https://github.com/portlandhodl/v86_64) y [vkd3d-proton](https://github.com/HansKristian-Work/vkd3d-proton). Los dos primeros ofrecen emulación de CPU y el último requiere Vulkan. No se incluyó código de esos proyectos.
+
 # Safari Lab v3 · Bahía Solar
 
 [Abrir el sitio privado](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La ciudad y el vehículo son originales. Se ejecutan en WebGL 2 con Three.js. No se incluyen archivos de juegos comerciales.

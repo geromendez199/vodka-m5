@@ -1,8 +1,11 @@
+import guest from './guest.mjs';
+import {compileVelocity} from './bridge.mjs';
 import * as T from 'three';
 import {spawn,street,move,tour,metrics} from './motion.mjs';
 const $=id=>document.getElementById(id);
 const panel=$('panel'), screen=$('scene');
-const ctx=screen.getContext('webgl2',{antialias:true,alpha:false});
+const ctx=screen.getContext('webgl2',{antialias:true,alpha:false}) ||
+ screen.getContext('webgl2',{antialias:false,alpha:false});
 if(!ctx){
   $('info').textContent='WebGL 2 no está disponible. Probá las pruebas de la v2.';
   panel.querySelectorAll('button').forEach(b=>b.hidden=true);panel.showModal();
@@ -112,6 +115,7 @@ for(const s of [-1,1]){
  }
 }
 const light=new T.PointLight(0xff134b,6,4);light.position.set(0,.62,2.32);auto.add(light);
+let velocity, lost=false, landscape=innerWidth>=innerHeight;
 let car=spawn(),started=0,last=0,samples=[],report='',count=0,clock=0,paused=false;
 const keys=new Set(),touches=new Map(),map=$('map').getContext('2d');
 const keyboard={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
@@ -121,15 +125,18 @@ function clearInput(){
 }
 for(const button of document.querySelectorAll('.drive')){
  button.onpointerdown=e=>{
-   e.preventDefault();button.setPointerCapture(e.pointerId);
+   if(paused||started||lost)return;
+   e.preventDefault();
+   try{button.setPointerCapture(e.pointerId)}catch{return}
    touches.set(e.pointerId,button.dataset.key);button.classList.add('held');
  };
  button.onlostpointercapture=button.onpointercancel=button.onpointerup=e=>{
-   touches.delete(e.pointerId);button.classList.remove('held');
+   touches.delete(e.pointerId);if(![...touches.values()].includes(button.dataset.key))button.classList.remove('held');
  };
 }
-window.onkeydown=e=>{if(keyboard[e.key]&&!paused){e.preventDefault();keys.add(keyboard[e.key])}};
-window.onkeyup=e=>keys.delete(keyboard[e.key]);
+const action=e=>keyboard[e.key]||keyboard[e.key.toLowerCase()];
+window.onkeydown=e=>{if(action(e)&&!paused&&!started){e.preventDefault();keys.add(action(e))}};
+window.onkeyup=e=>keys.delete(action(e));
 window.onblur=clearInput;
 function controls(){
  const on=k=>Number(keys.has(k)||[...touches.values()].includes(k));
@@ -143,6 +150,8 @@ function controls(){
 }
 function size(){
  const w=innerWidth,h=innerHeight;
+ if(!w||!h)return;
+ landscape=w>=h;
  const ratio=Math.min(devicePixelRatio,1280/Math.max(w,h),720/Math.min(w,h));
  renderer.setSize(Math.round(w*ratio),Math.round(h*ratio),false);
  camera.aspect=w/h;camera.fov=w<h?75:61;camera.updateProjectionMatrix();
@@ -154,6 +163,8 @@ function menu(message='Explorá la ciudad o medí el rendimiento con una vuelta 
  if(!panel.open)panel.showModal();
 }
 function resume(){
+ if(lost)return;
+ clearInput();size();
  panel.close();paused=false;last=0;clock=0;count=0;
  $('hint').hidden=true;
  document.querySelector('footer').style.visibility=started?'hidden':'visible';
@@ -181,15 +192,30 @@ $('memory').onclick=async()=>{
      await new Promise(r=>setTimeout(r,60));
    }
  }catch{button.textContent='Último paso verificado · '+done+' MiB'}
- finally{button.disabled=false;$('bench').disabled=false}
+ finally{button.disabled=false;$('bench').disabled=lost}
 };
 $('share').onclick=async()=>{
  try{if(navigator.share)await navigator.share({text:report});else await navigator.clipboard.writeText(report)}
  catch(e){if(e.name!=='AbortError')$('info').textContent=report}
 };
 document.onvisibilitychange=()=>{if(document.hidden&&!paused)menu('Prueba en pausa. Una vuelta interrumpida no cuenta.')};
-window.onresize=()=>{if(started)menu('Cambió el tamaño de pantalla. Reiniciá la prueba.');size()};
-screen.addEventListener('webglcontextlost',e=>{e.preventDefault();menu('Se perdió el contexto gráfico. Recargá la página.')});
+window.onresize=()=>{
+ if(innerWidth<1||innerHeight<1)return;
+ if(started && landscape===(innerWidth>=innerHeight))return;
+ if(started)menu('Cambió la orientación. Reiniciá la prueba.');
+ clearInput();size();
+};
+screen.addEventListener('webglcontextlost',e=>{
+ e.preventDefault();lost=true;
+ for(const id of ['resume','bench','reset'])$(id).disabled=true;
+ menu('Se interrumpió WebGL. Esperando que el navegador recupere la imagen. Si no vuelve, recargá la página.');
+});
+screen.addEventListener('webglcontextrestored',()=>{
+ lost=false;size();
+ $('resume').disabled=$('reset').disabled=false;
+ $('bench').disabled=$('memory').disabled;
+ menu('WebGL recuperado. Podés seguir manejando.');
+});
 function radar(){
  map.fillStyle='#20183d';map.fillRect(0,0,208,208);
  map.save();map.translate(104-car.x,104-car.z);
@@ -225,11 +251,11 @@ function tick(now){
    else samples.push(delta);
    car=tour((now-started)/1000);
    if(now-started>=60000){
-     report='VODKA Safari Lab v3 · WebGL 2 · '+screen.width+'×'+screen.height+' · 60 s\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
+     report='VODKA Lab 3.1 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
      menu(report);return;
    }
  }else{
-   move(car,gas,steer,dt);
+   move(car,gas,steer,dt,velocity);
    if(gas||steer)$('hint').hidden=true;
  }
  draw(dt,started?0:gas);
@@ -240,4 +266,13 @@ function tick(now){
    count=0;clock=now;
  }
 }
-size();requestAnimationFrame(tick);
+async function start(){
+ try{
+   velocity=await compileVelocity(guest);
+   $('bridge').textContent='Velocidad · x86-64 → Wasm';
+ }catch{
+   $('bridge').textContent='Velocidad · JavaScript de respaldo';
+ }
+ size();requestAnimationFrame(tick);
+}
+start();

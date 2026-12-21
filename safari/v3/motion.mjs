@@ -4,13 +4,14 @@ const dist=x=>Math.abs(x-step*Math.round(x/step));
 export function street(x,z){
   return Math.max(Math.abs(x),Math.abs(z))<=edge && Math.min(dist(x),dist(z))<=7.6;
 }
-export function move(car,gas,steer,dt){
+export const nativeVelocity=(speed,pedal,acceleration,dt)=>speed+pedal*acceleration*dt;
+export function move(car,gas,steer,dt,velocity=nativeVelocity){
   const n=Math.ceil(dt*120);
   for(let i=0;i<n;i++){
     const t=dt/n;
     car.turn+=(steer-car.turn)*(1-Math.exp(-9*t));
     const a=gas*car.speed<0?20:gas<0?6:10;
-    car.speed=Math.max(-9,Math.min(34,car.speed+gas*a*t));
+    car.speed=Math.max(-9,Math.min(34,velocity(car.speed,gas,a,t)));
     car.speed=Math.sign(car.speed)*Math.max(0,Math.abs(car.speed)-(1.5+.006*car.speed**2)*t);
     car.yaw+=car.turn*Math.min(1.85,Math.abs(car.speed)*.16)*Math.sign(car.speed)*t;
     const x=car.x+Math.sin(car.yaw)*car.speed*t,z=car.z-Math.cos(car.yaw)*car.speed*t;
