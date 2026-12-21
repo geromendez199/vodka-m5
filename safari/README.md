@@ -1,10 +1,12 @@
-# Bahía Solar 3.1 · Safari y Chrome
+# Bahía Solar 3.2 · Safari y Chrome
 
 Abrí el [sitio privado](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site) y mirá el estado en Menú. En conducción libre, el cálculo de velocidad usa una pequeña rutina x86-64 original traducida a WebAssembly. Si falla la inicialización se conserva el cálculo en JavaScript. La vuelta automática utiliza una trayectoria fija y no evalúa la traducción.
 
+**Menú → Comprobar formato local** lee como máximo 200 bytes de las cabeceras DOS, PE y opcional. Solo muestra el formato, la arquitectura y el número de secciones declarado. No carga código local en el traductor, no transmite archivos y no verifica autenticidad ni compatibilidad.
+
 ## Alcance de la traducción
 
-El módulo v3/bridge.mjs ubica la entrada de la sección ejecutable de la imagen PE32+ incluida en guest.mjs. Traduce un bloque recto de hasta doce operaciones escalares SSE2 entre XMM0–3 (ADDSD, SUBSD, MULSD y DIVSD) y un retorno. Solo representa la parte baja de cada registro y utiliza la aritmética f64 de WebAssembly. No modela excepciones, modos de redondeo ni el resto del estado de una CPU.
+El módulo v3/bridge.mjs ubica la entrada de la sección ejecutable de la imagen PE32+ incluida en guest.mjs. Traduce un bloque recto de hasta doce operaciones escalares SSE2 entre XMM0–7 (MOVSD, SQRTSD, ADDSD, SUBSD, MULSD y DIVSD) y un retorno. Solo representa la parte baja de cada registro y utiliza la aritmética f64 de WebAssembly. No modela excepciones, modos de redondeo ni el resto del estado de una CPU.
 
 Para regenerar la imagen desde velocity.s ejecutá `sh build-guest.sh` con GNU binutils para x86-64 con soporte i386pep. Usá `node test.mjs` desde safari/v3 para verificar la traducción y la conducción. La aplicación solo usa el ejemplo incluido.
 

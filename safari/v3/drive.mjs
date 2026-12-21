@@ -1,9 +1,20 @@
+import {inspect} from './inspect.mjs';
 import guest from './guest.mjs';
 import {compileVelocity} from './bridge.mjs';
 import * as T from 'three';
 import {spawn,street,move,tour,metrics} from './motion.mjs';
 const $=id=>document.getElementById(id);
 const panel=$('panel'), screen=$('scene');
+$('choose').onclick=()=>$('local').click();
+$('local').onchange=async e=>{
+ const file=e.target.files[0];
+ if(!file)return;
+ e.target.value='';
+ $('choose').disabled=true;
+ try{$('format').textContent=await inspect(file)}
+ catch(error){$('format').textContent=error instanceof DOMException?'No se pudo leer el archivo.':error.message}
+ finally{$('choose').disabled=false}
+};
 const ctx=screen.getContext('webgl2',{antialias:true,alpha:false}) ||
  screen.getContext('webgl2',{antialias:false,alpha:false});
 if(!ctx){
@@ -251,7 +262,7 @@ function tick(now){
    else samples.push(delta);
    car=tour((now-started)/1000);
    if(now-started>=60000){
-     report='VODKA Lab 3.1 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
+     report='VODKA Lab 3.2 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
      menu(report);return;
    }
  }else{

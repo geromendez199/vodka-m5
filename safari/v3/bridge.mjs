@@ -25,7 +25,8 @@ export function entry(bytes){
 // Translate low lanes only. Reject memory operands, branches and other opcodes.
 export function translate(code){
   const ops=new Map([[0x58,0xa0],[0x5c,0xa1],[0x59,0xa2],[0x5e,0xa3]]);
-  const body=[0];
+  const defined=new Set([0,1,2,3]);
+  const body=[1,4,124]; // Four extra f64 locals for XMM4..7.
   for(let i=0;i<code.length && i<=48;i+=4){
     if(code[i]===0xc3){
       body.push(0x20,0,0x0b);
@@ -35,9 +36,18 @@ export function translate(code){
         10,body.length+2,1,body.length,...body]);
     }
     const mod=code[i+3], dst=(mod>>3)&7,src=mod&7, op=ops.get(code[i+2]);
-    if(code[i]!==0xf2 || code[i+1]!==0x0f || !op || mod===undefined || (mod>>6)!==3 || dst>3 || src>3)
+    const kind=code[i+2];
+    if(code[i]!==0xf2 || code[i+1]!==0x0f || mod===undefined || (mod>>6)!==3)
       throw Error('Instrucción fuera del subconjunto SSE2');
-    body.push(0x20,dst,0x20,src,op,0x21,dst);
+    const dest=kind===0x11?src:dst;
+    if(!defined.has(kind===0x11?dst:src) || (op && !defined.has(dst)))
+      throw Error('Registro sin inicializar');
+    defined.add(dest);
+    if(kind===0x10) body.push(0x20,src,0x21,dst); // MOVSD
+    else if(kind===0x11) body.push(0x20,dst,0x21,src);
+    else if(kind===0x51) body.push(0x20,src,0x9f,0x21,dst); // SQRTSD
+    else if(op) body.push(0x20,dst,0x20,src,op,0x21,dst);
+    else throw Error('Operación SSE2 no admitida');
   }
   throw Error('Falta RET');
 }

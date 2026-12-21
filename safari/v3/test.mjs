@@ -43,5 +43,20 @@ for(const f of [24,30,60,120]){
   assert.deepEqual(car,control);
 }
 for(const size of [0,55,512])assert.throws(()=>entry(guest.slice(0,size)));
-for(const bytes of [[0x90],[0xf2,15,89,0,195],[0xf2,15,89,202],[0xf2,15,89,255,195]])
+for(const bytes of [[0x90],[0xf2,15,89,0,195],[0xf2,15,89,202],[0xf2,15,255,255,195]])
   assert.throws(()=>translate(bytes));
+import {inspect} from './inspect.mjs';
+const blob=new Blob([guest]);
+let read=0;
+assert.match(await inspect({size:blob.size,slice(a,b){read+=b-a;return blob.slice(a,b)}}),/PE32\+ · x86-64/);
+assert.equal(read,200);
+await assert.rejects(inspect(blob.slice(0,64)));
+await assert.rejects(inspect(new Blob([new Uint8Array(512)])));
+const corrupt=guest.slice();
+corrupt.fill(255,60,64);
+await assert.rejects(inspect(new Blob([corrupt])));
+const unary=async op=>(await WebAssembly.instantiate(translate([0xf2,15,op,193,195]))).instance.exports.run;
+assert.equal((await unary(0x51))(0,81),9);
+assert.equal((await unary(0x10))(1,7),7);
+assert.equal((await unary(0x11))(1,7),1);
+assert.throws(()=>translate([0xf2,15,0x10,0xc7,195]),/sin inicializar/);
