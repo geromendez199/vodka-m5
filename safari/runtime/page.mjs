@@ -1,3 +1,5 @@
+import {mountLocal} from './local.mjs';
+mountLocal();
 import {parallel} from './job.mjs';
 import {skyline,tint,width,height,verify} from './fixture.mjs';
 import {translate,checkShader,loadShader} from './shader.mjs';

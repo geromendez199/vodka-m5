@@ -38,3 +38,9 @@ rustc --edition 2024 --target wasm32-unknown-unknown --crate-type cdylib -C opt-
 rustc --edition 2024 -O shader_host.rs -o /tmp/vodka-shader
 NATIVE_SHADER=/tmp/vodka-shader node shader-test.mjs
 ```
+
+## Lab 07 · Texturas del dispositivo
+
+En [la herramienta DDS](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site/prueba.html#local) podés elegir un archivo o usar la muestra integrada. Se lee el nivel principal de una textura 2D BC1, BC3, RGBA8 o BGRA8 de hasta 2048 × 2048 y 32 MiB. No admite cubos ni matrices de texturas. Los efectos trabajan sobre canales codificados y mantienen el alfa. Guardar PNG usa el lienzo del navegador, que puede redondear colores semitransparentes.
+
+La herramienta intenta WebGPU y comprueba los bytes con JavaScript. Si falla, usa CPU y muestra el motivo. Esta alternativa se limita al editor DDS. La prueba AVX2 y WebGPU conserva sus requisitos. Ejecutá node dds-test.mjs para verificar los cuatro formatos y el cálculo por CPU. Con DAWN también compara las cuatro salidas de WebGPU.

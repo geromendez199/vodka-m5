@@ -15,10 +15,11 @@ button,label{display:block;width:100%;background:#dfff71;color:#151128;cursor:po
 label{position:relative;background:#332e50;color:white}input{position:absolute;inset:0;width:100%;opacity:0}label:focus-within{outline:2px solid white}
 aside{border-top:1px solid #484563;padding:15px 0;margin-top:28px}#result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
 select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #635584;padding:11px;margin-top:12px;border-radius:12px}select:disabled{opacity:.7}
-</style>
+[hidden]{display:none!important}#localView{max-height:55vh;object-fit:contain;margin:14px auto}#png{display:block;padding:12px 0}</style>
 <main>
-<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 06</span></header>
+<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 07</span></header>
 <h1>Shaders de VODKA</h1>
+<a href="#local">Abrir una textura DDS propia ↓</a>
 <p>El módulo Rust de VODKA reconstruye la textura de los carteles de Bahía Solar. WebGPU dibuja sus diez niveles de detalle.</p>
 <canvas id="view" width="512" height="256" aria-label="Ciudad al atardecer reflejada en el agua"></canvas>
 <select disabled id="viewMode" aria-label="Etapa de la textura">
@@ -34,6 +35,13 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <section>WebGPU <output id="gpu">Pendiente</output></section>
 <p id="note" role="status">VODKA traduce operaciones de color GFX10 a WGSL. No ejecuta juegos ni mide FPS.</p>
 <details><summary>Ver instrucciones GFX10 y WGSL</summary><pre style="overflow:auto" id="code"></pre></details>
+<aside id="local"><h2>Tu textura DDS</h2>
+<p>BC1, BC3, RGBA8 o BGRA8 · hasta 2048 × 2048 y 32 MiB. Se procesa el nivel principal en este dispositivo. Si WebGPU falla, el efecto se calcula por CPU.</p>
+<button id="sample">Probar con Bahía Solar</button>
+<label>Elegir DDS<input type="file" id="dds"></label>
+<select id="localEffect" disabled aria-label="Efecto local"><option value="original">Original</option><option value="neon">Neón</option><option value="mono">Monocromo</option><option value="negative">Negativo</option><option value="print">Serigrafía</option></select>
+<canvas id="localView" hidden aria-label="Vista de la textura local"></canvas>
+<p id="localStatus" role="status"></p><a hidden download="vodka.png" id="png">Guardar PNG ↓</a></aside>
 <aside><h2>Inspeccionar DXIL</h2><p>Metadatos de un contenedor DXBC de hasta 4 MiB. El archivo queda en tu dispositivo y no se ejecuta.</p>
 <label>Elegir shader<input type="file" id="dx"></label><pre style="white-space:pre-wrap;overflow-wrap:anywhere" role="status" id="metadata"></pre></aside>
 <aside>
@@ -44,5 +52,5 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <label>Elegir archivo local<input type="file" id="input" aria-label="Elegir archivo local"></label>
 <p role="status" id="result"></p>
 </aside><p><a href="https://github.com/geromendez199/vodka-m5/tree/main/safari/runtime">Código y compilación</a> · <a href="./credits.txt">Licencias</a></p></main>
-<script src="probe.js?v=6"></script>
+<script src="probe.js?v=7"></script>
 </html>
