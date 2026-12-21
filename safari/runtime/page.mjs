@@ -113,11 +113,13 @@ $('dx').onchange=async event=>{
 };
 
 import {boot,coverage} from './loader.mjs';
-import {compute,verifyFrame} from './compute.mjs';
+import {compute,verifyFrame,computeSource} from './compute.mjs';
 $('boot').onclick=async()=>{
  const canvas=$('frame'),status=$('bootStatus');
  const draw=data=>canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data),128,64),0,0);
- $('boot').disabled=true;canvas.hidden=true;
+ const negative=$('kernel').value==='invert';
+ $('kernel').disabled=$('boot').disabled=true;canvas.hidden=true;
+ $('translated').textContent='';
  status.textContent='Ejecutando…';
  $('calls').textContent='';
  let device,stage='x86-64';
@@ -126,14 +128,19 @@ $('boot').onclick=async()=>{
    verifyFrame(data,false);draw(data);canvas.hidden=false;
    $('calls').textContent='PE64 · '+report.imports+' importaciones · '+report.descriptors+' DLL · '+trace.join(' → ');
    status.textContent=steps+' instrucciones · CPU verificada';
+   stage='DXIL';
+   $('translated').textContent=computeSource(negative);
    stage='WebGPU';
    const adapter=await navigator.gpu?.requestAdapter();
    if(!adapter)throw Error('Adaptador no disponible');
    device=await adapter.requestDevice();
-   const pixels=await compute(device,data,true);
-   verifyFrame(pixels,true);draw(pixels);
+   const pixels=await compute(device,data,true,negative);
+   if(negative){
+     if(!pixels.every((v,i)=>v===(i%4===3?data[i]:255-data[i])))throw Error('Error en negativo');
+   }else verifyFrame(pixels,true);
+   draw(pixels);
    status.textContent+=' · WebGPU verificado · ExecuteIndirect · 8192 píxeles';
  }catch(e){
    status.textContent=(stage==='WebGPU'?status.textContent+' · ':'')+stage+' sin verificar · '+e.message;
- }finally{device?.destroy();$('boot').disabled=false}
+ }finally{device?.destroy();$('kernel').disabled=$('boot').disabled=false}
 };

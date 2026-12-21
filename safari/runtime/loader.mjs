@@ -6,6 +6,9 @@ import fixture from './frame-pe.mjs';
 const symbols=new Map([
  ['xgameruntime.dll!XGameRuntimeInitialize',4096],
  ['xmem.dll!XMemAlloc',4112],
+ ['xmem.dll!XMemAllocDefault',4176],
+ ['xmem.dll!XMemFreeDefault',4192],
+ ['xmem.dll!XMemIsToolsMemAvailable',4208],
  ['lab.dll!SubmitFrame',4128],
  ['xmem.dll!XMemFree',4144],
  ['xgameruntime.dll!XGameRuntimeUninitialize',4160]

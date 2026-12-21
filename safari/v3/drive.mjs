@@ -267,7 +267,7 @@ function tick(now){
    else samples.push(delta);
    car=tour((now-started)/1000);
    if(now-started>=60000){
-     report='VODKA Lab 10 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+$('texture').textContent+'\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
+     report='VODKA Lab 11 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+$('texture').textContent+'\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
      menu(report);return;
    }
  }else{

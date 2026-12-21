@@ -1,11 +1,24 @@
 """Build a deterministic PE32+ from frame.s with RIP-relative IAT calls."""
 import base64, pathlib, struct, subprocess, tempfile
 root = pathlib.Path(__file__).resolve().parent
-libs = {'xmem.dll':['XMemAlloc','XMemFree'],
+libs = {'xmem.dll':['XMemAlloc','XMemFree','XMemAllocDefault','XMemFreeDefault','XMemIsToolsMemAvailable'],
         'xgameruntime.dll':['XGameRuntimeInitialize','XGameRuntimeUninitialize'],
         'lab.dll':['SubmitFrame']}
 idata = bytearray(20*(len(libs)+1))
 source = (root/'frame.s').read_text()
+# PE-only check of the retail memory profile and temporary allocation.
+source = source.replace(' mov $32768,%ecx', ''' call XMemIsToolsMemAvailable
+ test %eax,%eax
+ jne fail
+ mov $64,%ecx
+ xor %edx,%edx
+ call XMemAllocDefault
+ test %rax,%rax
+ je fail
+ mov %rax,%rcx
+ xor %edx,%edx
+ call XMemFreeDefault
+ mov $32768,%ecx''')
 def append(blob, alignment=1):
     idata.extend(bytes(-len(idata)%alignment))
     pos = len(idata)

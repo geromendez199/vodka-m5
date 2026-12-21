@@ -1,14 +1,8 @@
 // D3D12-style compute list, two raw storage buffers. Barriers separate passes.
 const UAV=8,SRC=0x800,DST=0x400,SRV=0x40;
-const wgsl=`
-@group(0) @binding(0) var<storage,read> src:array<u32>;
-@group(0) @binding(1) var<storage,read_write> dst:array<u32>;
-@compute @workgroup_size(8,8)
-fn main(@builtin(global_invocation_id) p:vec3u){
- let i=p.y*128u+p.x;
- let c=src[i];
- dst[i]=(c&0xff00ffffu)|((p.y*4u)<<16u);
-}`;
+import {ramp,invert} from './dxil-code.mjs';
+import {lowerDXIL} from './dxil.mjs';
+export function computeSource(negative=false){return lowerDXIL(negative?invert:ramp)}
 function check(ok){if(!ok)throw Error('Comando de cómputo incompatible')}
 export class ComputeList{
  constructor(device){
@@ -54,10 +48,10 @@ export class ComputeList{
  }
  destroy(){for(const r of this.buffers)r.gpu.destroy();this.buffers.clear()}
 }
-export async function compute(device,data,indirect=false){
+export async function compute(device,data,indirect=false,negative=false){
  const list=new ComputeList(device),U=GPUBufferUsage,n=data.byteLength;
  try{
-   const module=device.createShaderModule({code:wgsl});
+   const module=device.createShaderModule({code:computeSource(negative)});
    list.SetPipelineState(await device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint:'main'}}));
    const input=list.buffer(n,SRV,U.STORAGE|U.COPY_DST);
    const output=list.buffer(n,UAV,U.STORAGE|U.COPY_SRC);

@@ -1,4 +1,4 @@
-# Lab 10 · Texturas de VODKA
+# Lab 11 · Texturas de VODKA
 
 Abrí **Menú → Probar shaders de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
 
@@ -66,3 +66,11 @@ La prueba principal arranca desde el punto de entrada de frame-pe.mjs. Para repr
 El cargador mapea secciones por RVA en una imagen de hasta 16 MiB. Resuelve nombres por DLL, escribe identificadores del intérprete en la IAT y valida CALL indirecto relativo a RIP. Solo admite el perfil del ejemplo. Faltan reubicaciones de direcciones absolutas, TLS, importaciones diferidas, excepciones y carga de DLL externas. Los archivos elegidos por el usuario se inspeccionan sin ejecutarlos. Una coincidencia de nombres no garantiza compatibilidad.
 
 La ruta gráfica usa un registro DISPATCH de 12 bytes con ExecuteIndirect y compara su salida con Dispatch directo en las pruebas con DAWN. Sin búfer de conteo ni firmas múltiples. El shader de cómputo sigue escrito en WGSL. Los metadatos de DXIL se leen por separado.
+
+## Lab 11 · DXIL textual a WGSL
+
+La prueba PE64 usa dos variantes de frame.hlsl compiladas por Microsoft DXC 1.10.2611.19. Para regenerar las representaciones textuales usá `DXC=/ruta/a/dxc sh dxil-build.sh`. El navegador traduce la salida -Fc incluida a WGSL. No se distribuye el compilador. Ejecutá `node frame-test.mjs` con DAWN para comparar ambas variantes con referencias de CPU mediante Dispatch y ExecuteIndirect.
+
+El perfil es cs_6_0, grupos 8 × 8 × 1, dos buffers u32 en t0 y u0 y una función lineal. Soporta createHandle, threadId, bufferLoad, extractvalue del canal cero, operaciones enteras y una escritura final. Rechaza instrucciones desconocidas. El inspector de archivos DXBC sigue leyendo solo metadatos. Falta decodificar bitcode LLVM binario y soportar control de flujo, texturas, otros formatos y etapas gráficas.
+
+La imagen PE ahora importa ocho funciones. XMemAllocDefault y XMemFreeDefault usan el mismo asignador que las variantes sin hooks. XMemIsToolsMemAvailable devuelve cero según el perfil minorista del repositorio. El programa PE reserva y libera 64 bytes antes de generar el cuadro. La referencia nativa verifica el resultado de la imagen sin ese preámbulo. SubmitFrame pertenece al laboratorio.

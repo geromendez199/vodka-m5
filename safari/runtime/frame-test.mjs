@@ -3,6 +3,13 @@ import {readFileSync} from 'node:fs';
 import {execute} from './frame.mjs';
 import {frame} from './frame-code.mjs';
 import {compute,verifyFrame,ComputeList} from './compute.mjs';
+import {lowerDXIL} from './dxil.mjs';
+import {ramp,invert} from './dxil-code.mjs';
+assert.notEqual(lowerDXIL(ramp),lowerDXIL(invert));
+for(const [a,b] of [['shl i32','ashr i32'],['NumThreads=(8','NumThreads=(4'],['i32 %8,','i32 %99,'],['i32 69','i32 70'],['ret void','unreachable']]){
+  assert.notEqual(ramp.replace(a,b),ramp);
+  assert.throws(()=>lowerDXIL(ramp.replace(a,b)));
+}
 const {data,trace,steps}=execute();
 verifyFrame(data,false);
 assert.equal(steps,40985);
@@ -25,6 +32,9 @@ if(process.env.DAWN){
    const direct=await compute(device,data);
    verifyFrame(direct,true);
    assert.deepEqual(await compute(device,data,true),direct);
+   const expected=data.map((v,i)=>i%4===3?v:255-v);
+   for(const indirect of [false,true])assert.deepEqual(await compute(device,data,indirect,true),expected);
+   console.log('DXIL text → WGSL, 2 shaders × 2 dispatch modes OK');
    assert.throws(()=>list.ExecuteIndirect({type:2,stride:12},1,{},0));
    console.log('WebGPU dispatch verified');
  }finally{device.destroy()}
@@ -33,8 +43,8 @@ import {boot,mapPE,coverage} from './loader.mjs';
 import fixture from './frame-pe.mjs';
 const loaded=boot();
 assert.deepEqual(loaded.data,data);
-assert.deepEqual(loaded.trace,trace);
-assert.equal(coverage(loaded.report),5);
+assert.deepEqual(loaded.trace,[trace[0],'XMemIsToolsMemAvailable','XMemAllocDefault','XMemFreeDefault',...trace.slice(1)]);
+assert.equal(coverage(loaded.report),8);
 assert.equal(loaded.report.descriptors,3);
 const mutate=(offset,n)=>{
  const bad=fixture.slice();

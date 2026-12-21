@@ -28,6 +28,9 @@ export function execute(code=frame,budget=50000,pe=null){
    [4144,function XMemFree(){check(r[2]===0n&&heap.XMemFreeDefault(Number(r[1])))}],
    [4160,function XGameRuntimeUninitialize(){check(refs>0);refs--}]
  ]);
+ imports.set(4176,imports.get(4112));
+ imports.set(4192,imports.get(4144));
+ imports.set(4208,()=>0); // Retail profile, matching larp-hle xmem.rs
  while(++steps<=budget){
    let op=byte();
    const w=op===0x48;
@@ -43,7 +46,7 @@ export function execute(code=frame,budget=50000,pe=null){
      const target=pe?Number(new DataView(code.buffer).getBigUint64(slot,true)):slot;
      const fn=imports.get(target);
      check(fn&&r[4]%16n===0n&&r[4]<=4056n);
-     trace.push(['XGameRuntimeInitialize','XMemAlloc','SubmitFrame','XMemFree','XGameRuntimeUninitialize'][(target-4096)/16]);
+     trace.push(['XGameRuntimeInitialize','XMemAlloc','SubmitFrame','XMemFree','XGameRuntimeUninitialize','XMemAllocDefault','XMemFreeDefault','XMemIsToolsMemAvailable'][(target-4096)/16]);
      r[0]=BigInt(fn()??0);zero=null;
    }else if(op===0x74||op===0x75||op===0xeb){
      const delta=signed();
