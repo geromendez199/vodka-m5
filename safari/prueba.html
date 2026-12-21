@@ -17,7 +17,16 @@ aside{border-top:1px solid #484563;padding:15px 0;margin-top:28px}#result{white-
 select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #635584;padding:11px;margin-top:12px;border-radius:12px}select:disabled{opacity:.7}
 [hidden]{display:none!important}#localView{max-height:55vh;object-fit:contain;margin:14px auto}#png{display:block;padding:12px 0}</style>
 <main>
-<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 08</span></header>
+<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 09</span></header>
+<aside id="runtime">
+<h2>x86-64 → WebGPU</h2>
+<p>Un programa incluido reserva memoria, genera una imagen y libera el bloque. WebGPU cambia el canal azul y la CPU verifica cada píxel. Si WebGPU no está disponible, queda visible la imagen de CPU.</p>
+<button id="boot">Ejecutar programa de prueba</button>
+<canvas id="frame" width="128" height="64" hidden aria-label="Degradado del programa de prueba"></canvas>
+<p id="bootStatus" role="status"></p>
+<p id="calls" style="overflow-wrap:anywhere"></p>
+<details><summary>Alcance de la prueba</summary><p>Cuatro llamadas de memoria y ciclo de vida de Xbox con soporte parcial. SubmitFrame es una función propia. La lista de cómputo usa comandos inspirados en D3D12 con un shader WGSL fijo. No ejecuta juegos ni traduce DXIL.</p></details>
+</aside>
 <h1>Shaders de VODKA</h1>
 <a href="#local">Abrir una textura DDS propia ↓</a>
 <p>El módulo Rust de VODKA reconstruye la textura de los carteles de Bahía Solar. WebGPU dibuja sus diez niveles de detalle.</p>
@@ -53,5 +62,5 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <label>Elegir archivo local<input type="file" id="input" aria-label="Elegir archivo local"></label>
 <p role="status" id="result"></p>
 </aside><p><a href="https://github.com/geromendez199/vodka-m5/tree/main/safari/runtime">Código y compilación</a> · <a href="./credits.txt">Licencias</a></p></main>
-<script src="probe.js?v=8"></script>
+<script src="probe.js?v=9"></script>
 </html>

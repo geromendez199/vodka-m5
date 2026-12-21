@@ -16,6 +16,7 @@ for(const shared of [false,true]){
  const node=id=>nodes[id]??={};
  let image,workers=0;
  node('view').getContext=()=>({putImageData:data=>image=data});
+ node("frame").getContext=()=>({putImageData:data=>assert.equal(data.data.length,32768)});
  class Worker{
    constructor(url){
      assert.equal(url,'./shade-worker.js');
@@ -40,6 +41,8 @@ for(const shared of [false,true]){
    TextDecoder,Uint8Array,Uint8ClampedArray,SharedArrayBuffer
  });
  node('profile').value='negative';
+ await node("boot").onclick();
+ assert.match(node("bootStatus").textContent,/WebGPU verificado/);
  await node('run').onclick();
  assert.equal(workers,2);
  assert.equal(node('gpu').textContent,'699.052 bytes correctos',node('note').textContent);

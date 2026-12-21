@@ -14,3 +14,6 @@ objcopy -O binary -j .text "$tmp/compare.o" "$tmp/compare.bin"
 cc -O2 -Wl,-z,noexecstack compare-native.c "$tmp/compare.o" -o "$tmp/check"
 "$tmp/check" > "$tmp/compare.rows"
 COMPARE="$tmp/compare" node compare-test.mjs
+cc -O2 -Wl,-z,noexecstack frame-native.c frame.s -o "$tmp/frame"
+"$tmp/frame" > "$tmp/pixels"
+NATIVE_FRAME="$tmp/pixels" node frame-test.mjs

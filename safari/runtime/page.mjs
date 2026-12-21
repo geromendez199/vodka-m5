@@ -110,3 +110,29 @@ $('dx').onchange=async event=>{
  }catch(e){$('metadata').textContent=String(e.message)}
  finally{$('dx').disabled=false}
 };
+
+import {execute} from './frame.mjs';
+import {compute,verifyFrame} from './compute.mjs';
+$('boot').onclick=async()=>{
+ const canvas=$('frame'),status=$('bootStatus');
+ const draw=data=>canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data),128,64),0,0);
+ $('boot').disabled=true;canvas.hidden=true;
+ status.textContent='Ejecutando…';
+ $('calls').textContent='';
+ let device,stage='x86-64';
+ try{
+   const {data,trace,steps}=execute();
+   verifyFrame(data,false);draw(data);canvas.hidden=false;
+   $('calls').textContent=trace.join(' → ');
+   status.textContent=steps+' instrucciones · CPU verificada';
+   stage='WebGPU';
+   const adapter=await navigator.gpu?.requestAdapter();
+   if(!adapter)throw Error('Adaptador no disponible');
+   device=await adapter.requestDevice();
+   const pixels=await compute(device,data);
+   verifyFrame(pixels,true);draw(pixels);
+   status.textContent+=' · WebGPU verificado · 8192 píxeles';
+ }catch(e){
+   status.textContent=(stage==='WebGPU'?status.textContent+' · ':'')+stage+' sin verificar · '+e.message;
+ }finally{device?.destroy();$('boot').disabled=false}
+};

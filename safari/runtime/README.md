@@ -1,4 +1,4 @@
-# Lab 08 · Texturas de VODKA
+# Lab 09 · Texturas de VODKA
 
 Abrí **Menú → Probar shaders de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
 
@@ -50,3 +50,11 @@ La herramienta intenta WebGPU y comprueba los bytes con JavaScript. Si falla, us
 Elegí un efecto y seleccioná la mezcla al 50 % o la diferencia absoluta. La mezcla redondea hacia arriba. Ambas vistas conservan el alfa porque los efectos mantienen la transparencia original. Guardar PNG exporta la vista seleccionada.
 
 compare.s aporta dos rutinas AVX2. Cada una procesa ocho píxeles por llamada y reutiliza una página Wasm de 64 KiB. El editor usa JavaScript si falta Wasm SIMD. Ejecutá `node compare-test.mjs` para comprobar los pares de bytes y los bloques parciales. En Linux x86-64 con AVX2, `sh native.sh` también compara el ensamblado y 10.000 vectores por rutina con la ejecución nativa.
+
+## Lab 09 · Ejecución integrada
+
+[Ejecutar el programa incluido](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site/prueba.html#runtime). Para regenerar sus bytes usá `sh frame-build.sh` con GNU binutils x86-64. Ejecutá `node frame-test.mjs` y `sh native.sh`. La referencia nativa usa la misma rutina con funciones C de prueba y ABI Windows x64 en Linux. DAWN activa las comprobaciones WebGPU.
+
+- frame.mjs interpreta formas de MOV, PUSH, POP, ADD, SUB, XOR, TEST, DEC, JE, JNE, JMP, CALL y RET. Modela ocho registros, ZF, pila separada y escrituras en una sola reserva. Se limita a 50.000 pasos y llamadas externas conocidas. No hay cargador PE general.
+- XGameRuntimeInitialize y XGameRuntimeUninitialize mantienen un contador local. XMemAlloc y XMemFree delegan en el asignador web sin hooks. Los destinos CALL son direcciones del laboratorio, sin resolución de DLL. SubmitFrame copia una imagen antes de liberar la reserva. No implementa servicios de usuario, sistema, audio, red, almacenamiento ni las interfaces COM de Xbox.
+- compute.mjs traduce una lista JavaScript con SetPipelineState, SetComputeRootDescriptorTable, Dispatch, ResourceBarrier y CopyBufferRegion a WebGPU. Solo acepta dos buffers de 32 KiB, un shader WGSL incluido y una distribución fija. La prueba no procesa llamadas binarias D3D12 ni compila DXIL. El código verifica los canales RGBA antes y después de la GPU.
