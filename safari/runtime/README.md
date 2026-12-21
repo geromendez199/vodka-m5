@@ -90,3 +90,41 @@ La prueba PE64 usa 15 importaciones de cuatro bibliotecas. El intérprete admite
 El traductor acepta las variantes de cómputo 6.0 y 6.6 generadas por dxil-build.sh, incluidos los operadores createHandleFromBinding y annotateHandle para el diseño de recursos de frame.hlsl. En el modo de dos pasos el primer destino UAV pasa a ser entrada SRV del segundo despacho. CopyResource copia el resultado a un búfer de lectura de igual tamaño. Las pruebas verifican 12 combinaciones de modelo, efecto y despacho con DAWN. Los identificadores del laboratorio son virtuales. No hay compatibilidad general con la ABI de Windows o D3D12.
 
 Para reproducir la medición externa, ejecutá `node corpus.mjs /ruta/a/v0.8.1` con la distribución de Windows descomprimida. El script inspecciona los archivos sin ejecutarlos. En los dos ejecutables se reconocieron 11 nombres de importación por archivo. La imagen en memoria de ambos supera 16 MiB y requiere TLS. Faltan 376 importaciones en vodka.exe y 400 en vodka-launcher.exe. Se decodificaron registros CALL de 97 módulos LLVM. Ninguno de esos módulos coincide con el perfil traducible. La prueba externa no incluye archivos de juegos.
+
+## Lab 14 · Histograma del corpus 0.8.1
+
+Desde safari/runtime, con Node 24, el paquete webgpu 0.4.0 y un adaptador WebGPU disponible, ejecutá lo siguiente. DAWN puede apuntar al index.js absoluto del paquete si está instalado fuera del proyecto. La prueba comprueba el SHA-256 del binario antes de ejecutar el WGSL. Los archivos de la distribución quedan fuera del repo.
+
+```sh
+ROOT=/ruta/a/v0.8.1
+DXIL="$ROOT/shader-replace/b1317a69b11072be.compute.dxil"
+node histogram-test.mjs "$DXIL"
+node corpus.mjs "$ROOT"
+python histogram-browser.py "$DXIL" --executable /usr/bin/chromium
+```
+
+El último comando usa Playwright para Python. Para CI en Linux sin adaptador físico, la opción explícita `--swiftshader` habilita el adaptador de software de Chromium únicamente en el proceso de prueba. Sin adaptador la prueba falla. WebKit de Playwright no equivale a Safari físico. El inspector web solo muestra el WGSL. La verificación de ejecución se hace con los comandos anteriores.
+
+### Perfil y criterio de aceptación
+
+El lector resuelve metadatos de hilos, constantes y símbolos desde el bitcode. histogram.mjs traduce 17 bloques con 16 saltos, cinco PHI y dos sumas atómicas. Las PHI se copian en paralelo en cada arista entrante. Los cortes por sincronización suspenden cada hilo en el dispatcher y las cuatro barreras se ejecutan en un bucle uniforme. Se rechazan los saltos que mezclan fases incompatibles. El perfil admite las dos matrices compartidas de este programa y un grupo de 256 hilos. Se verifican límites antes de compilar y reservar memoria.
+
+El binding 0 contiene tres vec4u de constantes. El 1 corresponde a t252, espacio 1. Los bindings 2 y 3 contienen la tabla de bases y el heap en palabras de 32 bits. Las vistas de float solo se copian o reinterpretan, por lo cual se conservan los bits originales. La prueba configura dos distribuciones de descriptores, hasta 65.536 elementos y un único grupo activo. No representa un heap D3D12 arbitrario.
+
+Las siete entradas de orden unívoco producen 21.524 bytes para comparación directa. El caso vacío comprueba los centinelas. Para los 1.027 valores distintos con claves repetidas se comprueban el orden por byte superior y la igualdad de multiconjuntos. Los índices asignados por atomicAdd dentro del mismo grupo de claves dependen del orden de ejecución de los hilos. El grupo desactivado debe conservar todo el heap. corpus.mjs cuenta cada archivo DXIL y acredita el objetivo solo tras compilar, ejecutar y verificar la salida. El resultado con 0.8.1 fue 1/97.
+
+### Nueve candidatos siguientes
+
+La selección usa la longitud de la función desensamblada con DXC. Los prefijos identifican los archivos de shader-replace. Todos requieren adaptar el CFG y validar recursos, tipos, metadatos y datos de referencia propios.
+
+| Prefijo | Grupo | Trabajo adicional observado |
+| --- | --- | --- |
+| a1bf26 | 256 | 54 saltos, 16 PHI, LDS de 640 palabras, siete barreras con modos 9 y 11, icmp slt, and, xor, mul y select |
+| a25ed0 | 4×4×4 | threadIdInGroup, textureLoad/Store 3D, fadd, fsub, fmul, IsNaN, FMad y select |
+| 07fb4c y d72397 | 16×16 | getDimensions, texturas, atomicrmw or, legacyF16ToF32, fdiv, uitofp, zext y FMad |
+| 1aa247 | 64 | atomicBinOp en recursos, textureLoad, FMin/FMax, fcmp oeq, trunc, fptoui, IsNaN y FMad |
+| eae349 | 1024 | rawBufferStore, waveActiveBit, waveAllOp, waveIsFirstLane, unaryBits, udiv y adaptación de grupos grandes |
+| 0aa793 | 1024 | switch, 23 PHI, bufferLoad/Store i32, udiv, urem, conversión f16 en ambas direcciones y operaciones transcendentes |
+| 32ed07 y 5f13c9 | 32 | allocateRayQuery, TraceRayInline, Proceed, StateScalar, waveGetLaneIndex, waveReadLaneFirst y rawBufferStore |
+
+Los grupos de 1024 requieren otra estrategia cuando el límite es 256. Las consultas de rayos y las operaciones de onda necesitan una implementación portable equivalente en dispositivos sin esas funciones.

@@ -102,3 +102,61 @@ export function inspectIR(bytes){
    .map(r=>String.fromCharCode(...r.slice(3))).filter(s=>s.startsWith('dx.op.'));
  return {calls:rows.filter(r=>r[0]===12&&r[1]===34).length,ops};
 }
+
+// LLVM 3.7 DXIL value numbering: module globals/functions, module and
+// function constants, then non-void SSA results. PHIs use signed deltas.
+export function signedVBR(n){
+ check(Number.isSafeInteger(n)&&n!==1);
+ return n%2?-(n-1)/2:n/2;
+}
+export function functionRecords(rows){
+ const symbols=new Map(),values=[],instructions=[];
+ let blocks=0;
+ for(const [block,k,...a] of rows){
+   if(block===14&&k===1)symbols.set(a[0],String.fromCharCode(...a.slice(1)));
+   if(block===8&&(k===7||k===8))values.push({global:values.length});
+   if(block===11){
+     if(k===1)continue;
+     if(k===2)values.push(0);
+     else if(k===3)values.push(null);
+     else if(k===4)values.push(signedVBR(a[0])>>>0);
+     else if(k===7)values.push(a.map(i=>{check(typeof values[i]==='number');return values[i]}));
+     else check(false);
+   }
+   if(block===12){
+     if(k===1){check(!blocks);blocks=a[0]}
+     else instructions.push([k,...a]);
+   }
+ }
+ check(blocks>0);
+ return {blocks,values,symbols,instructions};
+}
+
+// Resolve the entry point's numthreads tuple from the DXIL metadata graph.
+// MDNode operands are one-based, named metadata and LLVM values zero-based.
+export function threadGroup(rows,values){
+ const md=[null];
+ let name,entry;
+ for(const [block,kind,...a] of rows){
+   if(block!==15)continue;
+   if(kind===1)md.push(String.fromCharCode(...a));
+   if(kind===2)md.push(values[a[1]]);
+   if(kind===3)md.push(a);
+   if(kind===4)name=String.fromCharCode(...a);
+   if(kind===10&&name==='dx.entryPoints'){
+     check(a.length===1);
+     entry=md[a[0]+1];
+   }
+ }
+ check(entry&&md[entry[1]]==='main');
+ const tags=md[entry[4]];
+ check(Array.isArray(tags));
+ for(let i=0;i<tags.length;i+=2){
+   if(md[tags[i]]===4){
+     const tuple=md[tags[i+1]];
+     check(Array.isArray(tuple)&&tuple.length===3);
+     return tuple.map(index=>md[index]);
+   }
+ }
+ check(false);
+}

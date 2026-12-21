@@ -57,3 +57,15 @@ export function lowerDXIL(text){
  check(stored);
  return out.concat('}').join('\n');
 }
+
+// DXIL barrier flags: sync group (1), UAV memory (2/4), TGSM (8).
+export function barrierWGSL(mode){
+ check(Number.isInteger(mode)&&(mode&1)&&mode>1&&mode<=15);
+ return [mode&8?'workgroupBarrier();':'',mode&6?'storageBarrier();':''].filter(Boolean).join('\n');
+}
+export function atomicWGSL(op,pointer,value){
+ const fn={load:'Load',store:'Store',add:'Add',exchange:'Exchange',sub:'Sub',
+   min:'Min',max:'Max',and:'And',or:'Or',xor:'Xor'}[op];
+ check(typeof fn==='string');
+ return 'atomic'+fn+'(&'+pointer+(op==='load'?'':', '+value)+')';
+}

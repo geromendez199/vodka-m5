@@ -88,3 +88,73 @@ export function verifyFrame(data,gpu){
    check(data[p]===(i%128)*2&&data[p+1]===(i>>7)&&data[p+2]===(gpu?(i>>7)*4:72)&&data[p+3]===255);
  }
 }
+
+// SM 6.6 histogram ABI: b0, t252 space1, descriptor bases, data heap.
+// Only dispatch reviewed modules. The count and all aliases are host-owned.
+export function histogramLimits(limits,bytes){
+ const required={maxComputeWorkgroupStorageSize:1088,maxComputeInvocationsPerWorkgroup:256,
+   maxComputeWorkgroupSizeX:256,maxComputeWorkgroupSizeY:1,maxComputeWorkgroupSizeZ:1,
+   maxStorageBuffersPerShaderStage:3,maxUniformBuffersPerShaderStage:1,
+   maxBindingsPerBindGroup:4,maxUniformBufferBindingSize:48,maxComputeWorkgroupsPerDimension:1,
+   maxStorageBufferBindingSize:bytes,maxBufferSize:bytes};
+ for(const [key,n] of Object.entries(required))
+   if(!(limits?.[key]>=n))throw Error('WebGPU insuficiente: '+key+' requiere '+n);
+}
+export async function histogramPipeline(device,code){
+ histogramLimits(device?.limits,48);
+ const module=device.createShaderModule({code});
+ if(module.getCompilationInfo){
+   const {messages}=await module.getCompilationInfo();
+   const errors=messages.filter(m=>m.type==='error');
+   if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
+ }
+ return device.createComputePipelineAsync({layout:'auto',compute:{module,entryPoint:'main'}});
+}
+
+export async function dispatchHistogram(device,pipeline,input,{alternate=false,skip=false}={}){
+ if(!(input instanceof Uint32Array)||input.length>65536)throw Error('Entrada fuera de rango');
+ const n=input.length,src=8,dst=src+n+4;
+ const words=dst+n+4;
+ histogramLimits(device.limits,words*4);
+ const cb=new Uint32Array(12),raw=new Uint32Array(5),bases=new Uint32Array(8);
+ // The original indexes three consecutive descriptors via (cb[5]+k*32)>>5.
+ cb[5]=alternate?64:0;cb[6]=2;cb[10]=skip?1:0;
+ const ids=alternate?[6,2,4]:[1,5,3];
+ raw.set(ids,cb[5]>>5);
+ bases[ids[0]]=src;bases[ids[1]]=dst;bases[ids[2]]=1;
+ const heap=new Uint32Array(words).fill(0xdeadbeef);
+ heap[3]=n;heap.set(input,src);
+ const U=GPUBufferUsage,allocated=[];
+ function alloc(size,usage){
+   const b=device.createBuffer({size,usage});allocated.push(b);return b;
+ }
+ device.pushErrorScope('validation');
+ let pending=true;
+ try{
+   const buffers=[cb,raw,bases,heap].map((data,i)=>{
+     const buf=alloc(data.byteLength,U.COPY_DST|(i?U.STORAGE:U.UNIFORM)|(i===3?U.COPY_SRC:0));
+     device.queue.writeBuffer(buf,0,data);
+     return buf;
+   });
+   const group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
+     entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))});
+   const read=alloc(heap.byteLength,U.MAP_READ|U.COPY_DST);
+   const encoder=device.createCommandEncoder(),pass=encoder.beginComputePass();
+   pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(1);pass.end();
+   encoder.copyBufferToBuffer(buffers[3],0,read,0,heap.byteLength);
+   device.queue.submit([encoder.finish()]);
+   pending=false;
+   const error=await device.popErrorScope();
+   if(error)throw Error(error.message);
+   await read.mapAsync(GPUMapMode.READ);
+   const result=new Uint32Array(read.getMappedRange()).slice();
+   read.unmap();
+   for(let i=0;i<words;i++){
+     if((skip||i<dst||i>=dst+n)&&result[i]!==heap[i])throw Error('Escritura inesperada '+i);
+   }
+   return result.slice(dst,dst+n);
+ }finally{
+   if(pending)await device.popErrorScope();
+   allocated.forEach(b=>b.destroy());
+ }
+}
