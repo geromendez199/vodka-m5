@@ -1,3 +1,4 @@
+import {loadTexture} from '../runtime/texture.mjs';
 import {getGamepadState} from '../runtime/host.mjs';
 import {inspect} from './inspect.mjs';
 import guest from './guest.mjs';
@@ -127,7 +128,7 @@ for(const s of [-1,1]){
  }
 }
 const light=new T.PointLight(0xff134b,6,4);light.position.set(0,.62,2.32);auto.add(light);
-let velocity, lost=false, landscape=innerWidth>=innerHeight;
+let texturePending=true,velocity, lost=false, landscape=innerWidth>=innerHeight;
 let car=spawn(),started=0,last=0,samples=[],report='',count=0,clock=0,paused=false;
 const keys=new Set(),touches=new Map(),map=$('map').getContext('2d');
 const keyboard={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right'};
@@ -206,7 +207,7 @@ $('memory').onclick=async()=>{
      await new Promise(r=>setTimeout(r,60));
    }
  }catch{button.textContent='Último paso verificado · '+done+' MiB'}
- finally{button.disabled=false;$('bench').disabled=lost}
+ finally{button.disabled=false;$('bench').disabled=lost||texturePending}
 };
 $('share').onclick=async()=>{
  try{if(navigator.share)await navigator.share({text:report});else await navigator.clipboard.writeText(report)}
@@ -227,7 +228,7 @@ screen.addEventListener('webglcontextlost',e=>{
 screen.addEventListener('webglcontextrestored',()=>{
  lost=false;size();
  $('resume').disabled=$('reset').disabled=false;
- $('bench').disabled=$('memory').disabled;
+ $('bench').disabled=texturePending||$('memory').disabled;
  menu('WebGL recuperado. Podés seguir manejando.');
 });
 function radar(){
@@ -265,7 +266,7 @@ function tick(now){
    else samples.push(delta);
    car=tour((now-started)/1000);
    if(now-started>=60000){
-     report='VODKA Lab 3.2 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
+     report='VODKA Lab 05 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+$('texture').textContent+'\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
      menu(report);return;
    }
  }else{
@@ -280,6 +281,27 @@ function tick(now){
    count=0;clock=now;
  }
 }
+async function billboards(){
+ const {levels}=await loadTexture();
+ const base=levels[0];
+ const texture=new T.DataTexture(base.data,base.width,base.height);
+ texture.colorSpace=T.SRGBColorSpace;
+ texture.mipmaps=levels;
+ texture.generateMipmaps=false;
+ texture.minFilter=T.LinearMipmapLinearFilter;
+ texture.magFilter=T.LinearFilter;
+ texture.needsUpdate=true;
+ const face=new T.PlaneGeometry(9,4.5);
+ const uv=face.attributes.uv;
+ for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i));
+ const poster=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide});
+ // Street-facing panels just outside the building facades.
+ for(const z of [-144,-48,0,48,144])for(const x of [-48,0,48]){
+   const sign=new T.Mesh(face,poster);
+   sign.position.set(x+17.4,3.6,z-11.75);
+   scene.add(sign);
+ }
+}
 async function start(){
  try{
    velocity=await compileVelocity(guest);
@@ -287,6 +309,12 @@ async function start(){
  }catch{
    $('bridge').textContent='Velocidad · JavaScript de respaldo';
  }
+ $('bench').disabled=true;
+ billboards().then(()=>{
+   $('texture').textContent='Texturas · Rust → Wasm · 10 niveles';
+ }).catch(()=>{
+   $('texture').textContent='Texturas sin cargar · ciudad sin carteles';
+ }).finally(()=>{texturePending=false;$('bench').disabled=lost||$('memory').disabled});
  size();requestAnimationFrame(tick);
 }
 start();

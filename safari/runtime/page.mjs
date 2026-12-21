@@ -1,6 +1,7 @@
 import {parallel} from './job.mjs';
 import {skyline,tint,width,height,verify} from './fixture.mjs';
-import {render} from './d3d.mjs';
+import {renderLevels} from './d3d.mjs';
+import {loadTexture} from './texture.mjs';
 import {audit} from './audit.mjs';
 const $=id=>document.getElementById(id);
 const source=skyline(),ctx=$('view').getContext('2d');
@@ -8,6 +9,10 @@ function paint(bytes){ctx.putImageData(new ImageData(new Uint8ClampedArray(bytes
 const original=source.slice();
 for(let i=3;i<original.length;i+=4)original[i]=255;
 paint(original);
+let views;
+$('viewMode').onchange=()=>{
+  if(views)paint(views[$('viewMode').value]);
+};
 function dispatch(job){
  return new Promise((resolve,reject)=>{
    const worker=new Worker('./shade-worker.js');
@@ -21,33 +26,58 @@ function dispatch(job){
 }
 $('run').onclick=async()=>{
  $('run').disabled=true;
- $('cpu').textContent='En curso';$('gpu').textContent='Pendiente';$('mode').textContent='Preparando';
- $('note').textContent='Comparando los dos lotes con la referencia…';
+ views=null;
+ $('viewMode').disabled=true;
+ $('texture').textContent='Cargando';
+ $('cpu').textContent='Pendiente';$('gpu').textContent='Pendiente';$('mode').textContent='Preparando';
+ $('note').textContent='Reconstruyendo la textura con el módulo Rust de VODKA…';
  paint(original);
- let d,stage='cpu';
+ let d,stage='texture';
  try{
+   const {levels,tiled}=await loadTexture();
+   const decoded=levels[0].data;
+   const raw=tiled.slice(-decoded.length);
+   for(let i=3;i<raw.length;i+=4)raw[i]=255;
+   views={raw,decoded};
+   $('viewMode').value='decoded';
+   $('viewMode').disabled=false;
+   $('finalView').disabled=true;
+   paint(decoded);
+   $('texture').textContent='10 niveles correctos';
+   stage='cpu';
+   $('cpu').textContent='En curso';
+   $('note').textContent='Aplicando luz a la imagen reconstruida…';
    let shared=Boolean(window.crossOriginIsolated && typeof SharedArrayBuffer!=='undefined');
    let out;
    if(shared){
-     try{out=await parallel(source,tint,true,dispatch)}
+     try{out=await parallel(decoded,tint,true,dispatch)}
      catch{shared=false}
    }
-   if(!shared)out=await parallel(source,tint,false,dispatch);
+   if(!shared)out=await parallel(decoded,tint,false,dispatch);
    $('mode').textContent=shared?'2 · memoria compartida':'2 · transferencia';
-   verify(source,out);paint(out);
+   verify(decoded,out);
    $('cpu').textContent='131.072 píxeles correctos';
    stage='gpu';
    $('gpu').textContent='Dibujando…';
    const adapter=await navigator.gpu?.requestAdapter();
    if(!adapter)throw Error('No se encontró un adaptador WebGPU');
    d=await adapter.requestDevice();
-   const gpu=await render(d,out,width,height);
-   verify(source,gpu);paint(gpu);
-   $('gpu').textContent='524.288 bytes correctos';
-   $('note').textContent='Prueba completa. La imagen de WebGPU coincide con la referencia en todos los canales.';
+   // Tint the full-resolution level. Preserve smaller levels for byte comparison.
+   const gpu=await renderLevels(d,[{data:out,width,height},...levels.slice(1)]);
+   verify(decoded,gpu[0]);
+   for(let i=1;i<gpu.length;i++){
+     if(!gpu[i].every((v,k)=>v===levels[i].data[k]))throw Error('Diferencia en WebGPU nivel '+i);
+   }
+   views.final=gpu[0];
+   $('finalView').disabled=false;
+   $('viewMode').value='final';
+   paint(views.final);
+   $('gpu').textContent='699.052 bytes correctos';
+   $('note').textContent='10 de 10 niveles verificados. La luz AVX2 se aplicó al nivel de máxima resolución.';
  }catch(error){
    $(stage).textContent='Sin verificar';
-   if(stage==='cpu')$('gpu').textContent='Sin ejecutar';
+   if(stage==='texture')$('cpu').textContent='Sin ejecutar';
+   if(stage!=='gpu')$('gpu').textContent='Sin ejecutar';
    $('note').textContent=String(error.message||error).slice(0,180);
  }finally{d?.destroy();$('run').disabled=false}
 };

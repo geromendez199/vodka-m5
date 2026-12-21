@@ -1,17 +1,23 @@
-# Lab 04 · Prueba vectorial y gráfica
+# Lab 05 · Texturas de VODKA
 
-Abrí **Menú → Prueba AVX2 → WebGPU** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba genera una imagen original de 512 × 256. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
+Abrí **Menú → Probar texturas de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
 
 | Etapa | Implementación | Límite |
 | --- | --- | --- |
+| Texturas | El módulo original de VODKA convierte la disposición SW_64KB_S de RDNA2 en diez niveles RGBA8. La ciudad utiliza esos niveles en carteles con WebGL 2. | Solo texturas 2D de una capa, sin MSAA ni XOR. Hasta 1024 × 1024. No interpreta archivos del juego. |
 | CPU | El traductor divide cada YMM de 256 bits en dos v128 de Wasm SIMD. El kernel de shade.s carga tres vectores, suma con saturación por byte, fija el alfa y guarda ocho píxeles. | Solo formas VEX de VMOVDQU con punteros RCX/RDX/R8/R9, VPADDUSB, VPADDD, VPSUBD, VPAND, VPOR y VPXOR entre registros, VZEROUPPER final y RET. No hay saltos, excepciones ni CPU completa. |
 | Memoria | Dos Web Workers con una memoria Wasm compartida cuando el sitio permite aislamiento entre orígenes. Cada uno escribe en un rango exclusivo. En otro caso transfieren lotes a memorias independientes. | 16 MiB por memoria como máximo. No emula hilos de Windows o Xbox. |
 | Funciones de Xbox | Asignación y liberación por desplazamientos con alineación inspirada en XMemAllocDefault y XMemFreeDefault. La conducción libre usa el formato PadState de 28 bytes del repo para mandos estándar. | Funciones JavaScript, sin COM, tablas de importación nativas ni servicios de consola. |
-| Gráficos | Subconjunto de comandos estilo D3D12 en JavaScript. Convierte descriptores de textura RGBA8, copias, estados y un dibujo de tres vértices a WebGPU. Comprueba los 524.288 bytes recuperados contra una referencia independiente. | No intercepta llamadas nativas. Solo una textura de entrada y un shader WGSL propio. Sin DXIL, shaders del título, presentaciones ni equivalencia general de barreras. |
+| Gráficos | Subconjunto de comandos estilo D3D12 en JavaScript. Convierte descriptores de textura RGBA8, copias, estados y un dibujo de tres vértices a WebGPU. Comprueba 699.052 bytes recuperados. El nivel mayor recibe la luz AVX2. Los otros nueve se comparan sin cambios. | No intercepta llamadas nativas. Solo una textura de entrada y un shader WGSL propio. Sin DXIL, shaders del título, presentaciones ni equivalencia general de barreras. |
 
 El inspector opcional lee un PE32+ x64 de hasta 64 MiB en memoria local y cuenta las importaciones normales. No resuelve importaciones, analiza importaciones diferidas ni ejecuta el archivo. No detecta cargas dinámicas. Los 387 símbolos en 34 bibliotecas corresponden al ejecutable portable oficial de VODKA v0.8.1, no al título. El número no implica que se necesiten todos para arrancar. La prueba de imagen y la conducción libre son rutas distintas.
 
 ## Reproducir las comprobaciones
+
+Desde el [repositorio GitHub](https://github.com/geromendez199/vodka-m5/tree/main/safari/runtime), usá Rust 1.98.1 con el destino wasm32-unknown-unknown. En safari/runtime ejecutá `sh texture-build.sh`. Compila [texture.rs de larp-formats](../../crates/larp-formats/src/texture.rs) directamente en ambos destinos sin modificar su código. El programa nativo empaqueta la textura y Wasm la reconstruye. Las pruebas comparan siete dimensiones en siete disposiciones y rechazan corrupción y truncamiento de la imagen de referencia. Para verificar los artefactos existentes sin Rust ejecutá `node texture-test.mjs`. Con DAWN configurado también se verifican en WebGPU una textura de 37 × 23 y la imagen principal.
+
+Las referencias comparan la implementación nativa con la web. No prueban que una consola produzca los mismos datos. La prueba gráfica usa WebGPU y la ciudad usa WebGL 2. Si no se descarga el módulo o la textura, la ciudad abre sin los carteles y lo indica en el menú.
+
 
 Desde este directorio con Node 24, ejecutá `node test.mjs`. En Linux x86-64 con AVX2, binutils y un compilador C, ejecutá `sh native.sh` para ensamblar el kernel, cotejar sus bytes y comparar 10.000 casos de 32 bytes con Wasm. Para auditar el binario oficial indicá su ruta absoluta en CORE.
 

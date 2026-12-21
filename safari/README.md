@@ -1,6 +1,6 @@
-# Bahía Solar · Lab 04
+# Bahía Solar · Lab 05
 
-[Prueba de AVX2, memoria, mandos y WebGPU](runtime/README.md). El menú permite elegir entre la ciudad y la verificación de una imagen completa. El proyecto no ejecuta juegos comerciales.
+[Texturas de VODKA, AVX2, memoria, mandos y WebGPU](runtime/README.md). El menú permite elegir entre la ciudad y la verificación de una imagen completa. El proyecto no ejecuta juegos comerciales.
 
 ## Conducción libre
 
@@ -14,7 +14,7 @@ El módulo v3/bridge.mjs ubica la entrada de la sección ejecutable de la imagen
 
 Para regenerar la imagen desde velocity.s ejecutá `sh build-guest.sh` con GNU binutils para x86-64 con soporte i386pep. Usá `node test.mjs` desde safari/v3 para verificar la traducción y la conducción. La aplicación solo usa el ejemplo incluido.
 
-El [cargador original](../crates/larp-loader/src/lib.rs) necesita el cargador de Windows, TLS, importaciones y ejecución nativa. No hay implementación web de esas funciones aquí. Tampoco están implementadas la traducción de AVX2 o la capa de Direct3D 12. Se revisaron [ax](https://github.com/xarantolus/ax), [v86_64](https://github.com/portlandhodl/v86_64) y [vkd3d-proton](https://github.com/HansKristian-Work/vkd3d-proton). Los dos primeros ofrecen emulación de CPU y el último requiere Vulkan. No se incluyó código de esos proyectos.
+El [cargador original](../crates/larp-loader/src/lib.rs) necesita el cargador de Windows, TLS, importaciones y ejecución nativa. No hay implementación web de esas funciones aquí. La traducción AVX2 y los comandos inspirados en Direct3D 12 están limitados a la prueba de texturas. Se revisaron [ax](https://github.com/xarantolus/ax), [v86_64](https://github.com/portlandhodl/v86_64) y [vkd3d-proton](https://github.com/HansKristian-Work/vkd3d-proton). Los dos primeros ofrecen emulación de CPU y el último requiere Vulkan. No se incluyó código de esos proyectos.
 
 # Safari Lab v3 · Bahía Solar
 

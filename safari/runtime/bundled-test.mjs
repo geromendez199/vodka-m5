@@ -34,15 +34,22 @@ for(const shared of [false,true]){
    terminate(){this.thread.terminate()}
  }
  runInNewContext(bundle('probe.js'),{
+   fetch:async name=>new Response(readFileSync(resolve(root,name))),
    ...globals,Worker,navigator:{gpu},document:{getElementById:node},window:{crossOriginIsolated:shared},
    ImageData:class {constructor(bytes){this.data=bytes}},setTimeout,clearTimeout,
    Uint8Array,Uint8ClampedArray,SharedArrayBuffer
  });
  await node('run').onclick();
  assert.equal(workers,2);
- assert.equal(node('gpu').textContent,'524.288 bytes correctos',node('note').textContent);
+ assert.equal(node('gpu').textContent,'699.052 bytes correctos',node('note').textContent);
  assert.equal(node('mode').textContent,shared?'2 · memoria compartida':'2 · transferencia');
  verify(skyline(),image.data);
+ assert.equal(node('texture').textContent,'10 niveles correctos');
+ node('viewMode').value='decoded';node('viewMode').onchange();
+ const base=skyline();for(let i=3;i<base.length;i+=4)base[i]=255;
+ assert.deepEqual(new Uint8Array(image.data),base);
+ node('viewMode').value='raw';node('viewMode').onchange();
+ assert.notDeepEqual(new Uint8Array(image.data),base);
  console.log(node('mode').textContent,node('note').textContent);
 }
 clearTimeout(timeout);
