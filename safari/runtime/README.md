@@ -1,11 +1,11 @@
-# Lab 06 · Texturas de VODKA
+# Lab 08 · Texturas de VODKA
 
 Abrí **Menú → Probar shaders de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
 
 | Etapa | Implementación | Límite |
 | --- | --- | --- |
 | Texturas | El módulo original de VODKA convierte la disposición SW_64KB_S de RDNA2 en diez niveles RGBA8. La ciudad utiliza esos niveles en carteles con WebGL 2. | Solo texturas 2D de una capa, sin MSAA ni XOR. Hasta 1024 × 1024. No interpreta archivos del juego. |
-| CPU | El traductor divide cada YMM de 256 bits en dos v128 de Wasm SIMD. El kernel de shade.s carga tres vectores, suma con saturación por byte, fija el alfa y guarda ocho píxeles. | Solo formas VEX de VMOVDQU con punteros RCX/RDX/R8/R9, VPADDUSB, VPADDD, VPSUBD, VPAND, VPOR y VPXOR entre registros, VZEROUPPER final y RET. No hay saltos, excepciones ni CPU completa. |
+| CPU | El traductor divide cada YMM de 256 bits en dos v128 de Wasm SIMD. El kernel de shade.s carga tres vectores, suma con saturación por byte, fija el alfa y guarda ocho píxeles. | Solo formas VEX de VMOVDQU con punteros RCX/RDX/R8/R9, VPAVGB, VPMINUB, VPMAXUB, VPSUBUSB, VPADDUSB, VPADDD, VPSUBD, VPAND, VPOR y VPXOR entre registros, VZEROUPPER final y RET. No hay saltos, excepciones ni CPU completa. |
 | Memoria | Dos Web Workers con una memoria Wasm compartida cuando el sitio permite aislamiento entre orígenes. Cada uno escribe en un rango exclusivo. En otro caso transfieren lotes a memorias independientes. | 16 MiB por memoria como máximo. No emula hilos de Windows o Xbox. |
 | Funciones de Xbox | Asignación y liberación por desplazamientos con alineación inspirada en XMemAllocDefault y XMemFreeDefault. La conducción libre usa el formato PadState de 28 bytes del repo para mandos estándar. | Funciones JavaScript, sin COM, tablas de importación nativas ni servicios de consola. |
 | Gráficos | Subconjunto de comandos estilo D3D12 en JavaScript. Convierte descriptores de textura RGBA8, copias, estados y un dibujo de tres vértices a WebGPU. Comprueba 699.052 bytes recuperados. El nivel mayor recibe la luz AVX2. El efecto GFX10 se verifica en los diez niveles. | No intercepta llamadas nativas. Solo una textura de entrada y cuatro programas de color traducidos a WGSL. Sin DXIL, shaders del título, presentaciones ni equivalencia general de barreras. |
@@ -44,3 +44,9 @@ NATIVE_SHADER=/tmp/vodka-shader node shader-test.mjs
 En [la herramienta DDS](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site/prueba.html#local) podés elegir un archivo o usar la muestra integrada. Se lee el nivel principal de una textura 2D BC1, BC3, RGBA8 o BGRA8 de hasta 2048 × 2048 y 32 MiB. No admite cubos ni matrices de texturas. Los efectos trabajan sobre canales codificados y mantienen el alfa. Guardar PNG usa el lienzo del navegador, que puede redondear colores semitransparentes.
 
 La herramienta intenta WebGPU y comprueba los bytes con JavaScript. Si falla, usa CPU y muestra el motivo. Esta alternativa se limita al editor DDS. La prueba AVX2 y WebGPU conserva sus requisitos. Ejecutá node dds-test.mjs para verificar los cuatro formatos y el cálculo por CPU. Con DAWN también compara las cuatro salidas de WebGPU.
+
+## Lab 08 · Comparación DDS
+
+Elegí un efecto y seleccioná la mezcla al 50 % o la diferencia absoluta. La mezcla redondea hacia arriba. Ambas vistas conservan el alfa porque los efectos mantienen la transparencia original. Guardar PNG exporta la vista seleccionada.
+
+compare.s aporta dos rutinas AVX2. Cada una procesa ocho píxeles por llamada y reutiliza una página Wasm de 64 KiB. El editor usa JavaScript si falta Wasm SIMD. Ejecutá `node compare-test.mjs` para comprobar los pares de bytes y los bloques parciales. En Linux x86-64 con AVX2, `sh native.sh` también compara el ensamblado y 10.000 vectores por rutina con la ejecución nativa.

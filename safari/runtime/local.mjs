@@ -1,3 +1,4 @@
+import {compare} from './compare.mjs';
 import {artwork} from './texture.mjs';
 import {decodeDDS} from './dds.mjs';
 import {profiles,loadShader,translate,checkShader} from './shader.mjs';
@@ -33,9 +34,11 @@ export function sample(){
 export function mountLocal(){
  const $=id=>document.getElementById(id);
  const canvas=$('localView'),pick=$('dds'),select=$('localEffect'),save=$('png');
- let level,url;
+ const view=$('comparison');
+ let level,url,filtered;
+
  async function show(){
-   $('sample').disabled=pick.disabled=select.disabled=true;
+   $('sample').disabled=pick.disabled=view.disabled=select.disabled=true;
    save.hidden=canvas.hidden=true;
    if(url)URL.revokeObjectURL(url);
    $('localStatus').textContent='Procesando…';
@@ -46,8 +49,16 @@ export function mountLocal(){
        level=decodeDDS(await file.arrayBuffer());
      }
      const {width,height,format}=level;
-     const {data,status}=select.value==='original'?{data:level.data,status:'Original'}:
+     if(filtered?.level!==level||filtered.name!==select.value){
+       const result=select.value==='original'?{data:level.data,status:'Original'}:
        await effect(level,select.value,navigator.gpu);
+       filtered={level,name:select.value,...result};
+     }
+     let {data,status}=filtered;
+     if(select.value!=='original'&&view.value!=='full'){
+       const mix=await compare(level.data,data,view.value);
+       data=mix.data;status+=' · '+mix.path;
+     }
      canvas.width=width;canvas.height=height;
      canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.buffer),width,height),0,0);
      canvas.hidden=false;
@@ -57,9 +68,9 @@ export function mountLocal(){
      save.hidden=false;
      $('localStatus').textContent=format+' · '+width+' × '+height+' · '+status;
    }catch(e){$('localStatus').textContent=e.message}
-   finally{pick.value='';$('sample').disabled=pick.disabled=false;select.disabled=!level}
+   finally{pick.value='';$('sample').disabled=pick.disabled=false;select.disabled=!level;view.disabled=!level||select.value==='original'}
  }
  $('sample').onclick=()=>{level=sample();select.value='neon';return show()};
- pick.onchange=()=>{if(pick.files.length){level=null;show()}};
- select.onchange=show;
+ pick.onchange=()=>{if(pick.files.length){level=filtered=null;show()}};
+ select.onchange=view.onchange=show;
 }

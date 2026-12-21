@@ -17,7 +17,7 @@ aside{border-top:1px solid #484563;padding:15px 0;margin-top:28px}#result{white-
 select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #635584;padding:11px;margin-top:12px;border-radius:12px}select:disabled{opacity:.7}
 [hidden]{display:none!important}#localView{max-height:55vh;object-fit:contain;margin:14px auto}#png{display:block;padding:12px 0}</style>
 <main>
-<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 07</span></header>
+<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 08</span></header>
 <h1>Shaders de VODKA</h1>
 <a href="#local">Abrir una textura DDS propia ↓</a>
 <p>El módulo Rust de VODKA reconstruye la textura de los carteles de Bahía Solar. WebGPU dibuja sus diez niveles de detalle.</p>
@@ -40,6 +40,7 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <button id="sample">Probar con Bahía Solar</button>
 <label>Elegir DDS<input type="file" id="dds"></label>
 <select id="localEffect" disabled aria-label="Efecto local"><option value="original">Original</option><option value="neon">Neón</option><option value="mono">Monocromo</option><option value="negative">Negativo</option><option value="print">Serigrafía</option></select>
+<select id="comparison" disabled aria-label="Comparar con el original"><option value="full">Efecto completo</option><option value="half">Mezcla al 50 %</option><option value="difference">Diferencia absoluta por canal</option></select>
 <canvas id="localView" hidden aria-label="Vista de la textura local"></canvas>
 <p id="localStatus" role="status"></p><a hidden download="vodka.png" id="png">Guardar PNG ↓</a></aside>
 <aside><h2>Inspeccionar DXIL</h2><p>Metadatos de un contenedor DXBC de hasta 4 MiB. El archivo queda en tu dispositivo y no se ejecuta.</p>
@@ -52,5 +53,5 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <label>Elegir archivo local<input type="file" id="input" aria-label="Elegir archivo local"></label>
 <p role="status" id="result"></p>
 </aside><p><a href="https://github.com/geromendez199/vodka-m5/tree/main/safari/runtime">Código y compilación</a> · <a href="./credits.txt">Licencias</a></p></main>
-<script src="probe.js?v=7"></script>
+<script src="probe.js?v=8"></script>
 </html>

@@ -1,4 +1,4 @@
-# Bahía Solar · Lab 07
+# Bahía Solar · Lab 08
 
 [Texturas de VODKA, AVX2, memoria, mandos y WebGPU](runtime/README.md). El menú permite elegir entre la ciudad y la verificación de una imagen completa. El proyecto no ejecuta juegos comerciales.
 
