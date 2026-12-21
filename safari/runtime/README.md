@@ -1,4 +1,4 @@
-# Lab 09 · Texturas de VODKA
+# Lab 10 · Texturas de VODKA
 
 Abrí **Menú → Probar shaders de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
 
@@ -58,3 +58,11 @@ compare.s aporta dos rutinas AVX2. Cada una procesa ocho píxeles por llamada y 
 - frame.mjs interpreta formas de MOV, PUSH, POP, ADD, SUB, XOR, TEST, DEC, JE, JNE, JMP, CALL y RET. Modela ocho registros, ZF, pila separada y escrituras en una sola reserva. Se limita a 50.000 pasos y llamadas externas conocidas. No hay cargador PE general.
 - XGameRuntimeInitialize y XGameRuntimeUninitialize mantienen un contador local. XMemAlloc y XMemFree delegan en el asignador web sin hooks. Los destinos CALL son direcciones del laboratorio, sin resolución de DLL. SubmitFrame copia una imagen antes de liberar la reserva. No implementa servicios de usuario, sistema, audio, red, almacenamiento ni las interfaces COM de Xbox.
 - compute.mjs traduce una lista JavaScript con SetPipelineState, SetComputeRootDescriptorTable, Dispatch, ResourceBarrier y CopyBufferRegion a WebGPU. Solo acepta dos buffers de 32 KiB, un shader WGSL incluido y una distribución fija. La prueba no procesa llamadas binarias D3D12 ni compila DXIL. El código verifica los canales RGBA antes y después de la GPU.
+
+## Lab 10 · Carga de PE64 y despacho indirecto
+
+La prueba principal arranca desde el punto de entrada de frame-pe.mjs. Para reproducir la imagen con Python 3 y GNU binutils 2.44 ejecutá `python3 build-pe.py`. El generador usa la disposición de secciones del enlazador i386pep de Debian. Verificá el resultado con `node frame-test.mjs` y `sh native.sh`.
+
+El cargador mapea secciones por RVA en una imagen de hasta 16 MiB. Resuelve nombres por DLL, escribe identificadores del intérprete en la IAT y valida CALL indirecto relativo a RIP. Solo admite el perfil del ejemplo. Faltan reubicaciones de direcciones absolutas, TLS, importaciones diferidas, excepciones y carga de DLL externas. Los archivos elegidos por el usuario se inspeccionan sin ejecutarlos. Una coincidencia de nombres no garantiza compatibilidad.
+
+La ruta gráfica usa un registro DISPATCH de 12 bytes con ExecuteIndirect y compara su salida con Dispatch directo en las pruebas con DAWN. Sin búfer de conteo ni firmas múltiples. El shader de cómputo sigue escrito en WGSL. Los metadatos de DXIL se leen por separado.

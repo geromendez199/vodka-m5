@@ -24,13 +24,24 @@ export class ComputeList{
    check((slot===0||slot===1)&&this.buffers.has(r));this.tables[slot]=r;
  }
  Dispatch(x,y,z){
+   check(x===16&&y===8&&z===1);
+   this.encode(pass=>pass.dispatchWorkgroups(x,y,z));
+ }
+ // D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH, one tightly packed 12-byte record.
+ ExecuteIndirect(signature,maxCount,args,offset){
+   check(signature.type===2&&signature.stride===12&&maxCount===1);
+   check(this.buffers.has(args)&&args.state===0x200&&(args.gpu.usage&GPUBufferUsage.INDIRECT));
+   check(Number.isSafeInteger(offset)&&offset>=0&&offset%4===0&&offset+12<=args.size);
+   this.encode(pass=>pass.dispatchWorkgroupsIndirect(args.gpu,offset));
+ }
+ encode(dispatch){
    const [a,b]=this.tables;
-   check(this.pipeline&&a?.state===SRV&&b?.state===UAV&&x===16&&y===8&&z===1&&a.size===32768&&b.size===a.size);
+   check(this.pipeline&&a?.state===SRV&&b?.state===UAV&&a.size===32768&&b.size===a.size);
    const group=this.device.createBindGroup({layout:this.pipeline.getBindGroupLayout(0),
     entries:this.tables.map((r,binding)=>({binding,resource:{buffer:r.gpu}}))});
    const pass=this.encoder.beginComputePass();
    pass.setPipeline(this.pipeline);pass.setBindGroup(0,group);
-   pass.dispatchWorkgroups(x,y,z);pass.end();
+   dispatch(pass);pass.end();
  }
  ResourceBarrier(r,before,after){
    check(this.buffers.has(r)&&r.state===before&&before===UAV&&after===SRC);
@@ -43,7 +54,7 @@ export class ComputeList{
  }
  destroy(){for(const r of this.buffers)r.gpu.destroy();this.buffers.clear()}
 }
-export async function compute(device,data){
+export async function compute(device,data,indirect=false){
  const list=new ComputeList(device),U=GPUBufferUsage,n=data.byteLength;
  try{
    const module=device.createShaderModule({code:wgsl});
@@ -54,7 +65,11 @@ export async function compute(device,data){
    device.queue.writeBuffer(input.gpu,0,data);
    list.SetComputeRootDescriptorTable(0,input);
    list.SetComputeRootDescriptorTable(1,output);
-   list.Dispatch(16,8,1);
+   if(indirect){
+     const args=list.buffer(16,0x200,U.COPY_DST|U.INDIRECT);
+     device.queue.writeBuffer(args.gpu,4,new Uint32Array([16,8,1]));
+     list.ExecuteIndirect({type:2,stride:12},1,args,4);
+   }else list.Dispatch(16,8,1);
    list.ResourceBarrier(output,UAV,SRC);
    list.CopyBufferRegion(read,0,output,0,n);
    device.queue.submit([list.encoder.finish()]);

@@ -3,13 +3,13 @@ import {frame} from './frame-code.mjs';
 
 // Bounded Windows x64 interpreter. Only ZF is modeled. Code, stack and
 // heap are separate. Calls go to synchronous lab imports, never native code.
-export function execute(code=frame,budget=50000){
+export function execute(code=frame,budget=50000,pe=null){
  const heap=new Heap(1),stack=new DataView(new ArrayBuffer(4096));
  const r=new BigUint64Array(8),trace=[];
  r[4]=4088n;
- let ip=0,steps=0,refs=0,zero=null,output;
+ let ip=pe?.entry??0,steps=0,refs=0,zero=null,output;
  function check(ok){if(!ok)throw Error('x64 fuera del perfil en '+ip)}
- const byte=()=>{check(ip>=0&&ip<code.length);return code[ip++]};
+ const byte=()=>{check(ip>=(pe?.text.start??0)&&ip<(pe?.text.end??code.length));return code[ip++]};
  const int=()=>byte()|byte()<<8|byte()<<16|byte()<<24;
  const signed=()=>byte()<<24>>24;
  function write(i,x,wide){
@@ -36,10 +36,14 @@ export function execute(code=frame,budget=50000){
      check(r[4]===4088n&&r[3]===0n&&refs===0&&!heap.live.size&&output&&r[0]===0n);
      return {data:output,trace,steps};
    }
-   if(op===0xe8){
-     const delta=int(),fn=imports.get(ip+delta);
+   if((!pe&&op===0xe8)||(pe&&op===0xff&&code[ip]===0x15)){
+     if(pe)byte();
+     const delta=int(),slot=ip+delta;
+     if(pe)check(pe.iat.has(slot));
+     const target=pe?Number(new DataView(code.buffer).getBigUint64(slot,true)):slot;
+     const fn=imports.get(target);
      check(fn&&r[4]%16n===0n&&r[4]<=4056n);
-     trace.push(['XGameRuntimeInitialize','XMemAlloc','SubmitFrame','XMemFree','XGameRuntimeUninitialize'][(ip+delta-4096)/16]);
+     trace.push(['XGameRuntimeInitialize','XMemAlloc','SubmitFrame','XMemFree','XGameRuntimeUninitialize'][(target-4096)/16]);
      r[0]=BigInt(fn()??0);zero=null;
    }else if(op===0x74||op===0x75||op===0xeb){
      const delta=signed();

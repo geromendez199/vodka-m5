@@ -28,7 +28,7 @@ export function audit(data){
     check(n<end && n>i && data[n]===0);
     return String.fromCharCode(...data.subarray(i,n));
   }
-  const result={descriptors:0,imports:0,libraries:Object.create(null),delayed:u32(o+108)>13 && opt>=224 && !!u32(o+216)};
+  const result={slots:[],descriptors:0,imports:0,libraries:Object.create(null),delayed:u32(o+108)>13 && opt>=224 && !!u32(o+216)};
   if(u32(o+108)<2 || !u32(o+120))return result;
   const size=u32(o+124);
   check(size>=20);
@@ -38,6 +38,7 @@ export function audit(data){
     const dll=name(u32(d+12)).toLowerCase();
     result.descriptors++;
     const imports=result.libraries[dll]??=[];
+    let slot=u32(d+16);
     let [t,limit]=region(u32(d)||u32(d+16),8);
     for(;;t+=8){
       check(t+8<=limit);
@@ -45,6 +46,7 @@ export function audit(data){
       check(++result.imports<=16384);
       if(u32(t+4)&0x80000000)imports.push('#'+u16(t));
       else {check(!u32(t+4));imports.push(name(u32(t)+2))}
+      result.slots.push({dll,symbol:imports.at(-1),slot});slot+=8;
     }
   }
   throw Error('Tabla de importaciones incompleta');

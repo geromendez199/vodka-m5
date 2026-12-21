@@ -38,7 +38,7 @@ for(const shared of [false,true]){
    fetch:async name=>new Response(readFileSync(resolve(root,name))),
    ...globals,Worker,navigator:{gpu},document:{getElementById:node},window:{crossOriginIsolated:shared},
    ImageData:class {constructor(bytes){this.data=bytes}},setTimeout,clearTimeout,
-   TextDecoder,Uint8Array,Uint8ClampedArray,SharedArrayBuffer
+   atob,TextDecoder,Uint8Array,Uint8ClampedArray,SharedArrayBuffer
  });
  node('profile').value='negative';
  await node("boot").onclick();

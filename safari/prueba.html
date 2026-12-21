@@ -17,11 +17,11 @@ aside{border-top:1px solid #484563;padding:15px 0;margin-top:28px}#result{white-
 select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #635584;padding:11px;margin-top:12px;border-radius:12px}select:disabled{opacity:.7}
 [hidden]{display:none!important}#localView{max-height:55vh;object-fit:contain;margin:14px auto}#png{display:block;padding:12px 0}</style>
 <main>
-<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 09</span></header>
+<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 10</span></header>
 <aside id="runtime">
-<h2>x86-64 → WebGPU</h2>
-<p>Un programa incluido reserva memoria, genera una imagen y libera el bloque. WebGPU cambia el canal azul y la CPU verifica cada píxel. Si WebGPU no está disponible, queda visible la imagen de CPU.</p>
-<button id="boot">Ejecutar programa de prueba</button>
+<h2>PE64 → x86-64 → WebGPU</h2>
+<p>El cargador lee tres DLL de la tabla de importaciones. El programa incluido reserva memoria, genera una imagen y libera el bloque. WebGPU cambia el canal azul y la CPU verifica cada píxel. Si WebGPU no está disponible, queda visible la imagen de CPU.</p>
+<button id="boot">Ejecutar PE64 de prueba</button>
 <canvas id="frame" width="128" height="64" hidden aria-label="Degradado del programa de prueba"></canvas>
 <p id="bootStatus" role="status"></p>
 <p id="calls" style="overflow-wrap:anywhere"></p>
@@ -62,5 +62,5 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <label>Elegir archivo local<input type="file" id="input" aria-label="Elegir archivo local"></label>
 <p role="status" id="result"></p>
 </aside><p><a href="https://github.com/geromendez199/vodka-m5/tree/main/safari/runtime">Código y compilación</a> · <a href="./credits.txt">Licencias</a></p></main>
-<script src="probe.js?v=9"></script>
+<script src="probe.js?v=10"></script>
 </html>

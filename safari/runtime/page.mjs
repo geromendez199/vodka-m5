@@ -94,6 +94,7 @@ $('input').onchange=async event=>{
    const libs=Object.entries(r.libraries).sort((a,b)=>b[1].length-a[1].length);
    $('result').textContent='PE32+ x86-64 · '+r.imports+' importaciones · '+libs.length+' bibliotecas\n'+
      (r.delayed?'Además hay importaciones diferidas sin analizar.\n':'')+
+     coverage(r)+' de '+r.imports+' nombres coinciden con el perfil parcial del laboratorio.\n'+
      libs.map(([name,entries])=>name+' · '+entries.length).join('\n')+
      '\nNo se cargó ni ejecutó este programa.';
  }catch(error){$('result').textContent=String(error.message||error)}
@@ -111,7 +112,7 @@ $('dx').onchange=async event=>{
  finally{$('dx').disabled=false}
 };
 
-import {execute} from './frame.mjs';
+import {boot,coverage} from './loader.mjs';
 import {compute,verifyFrame} from './compute.mjs';
 $('boot').onclick=async()=>{
  const canvas=$('frame'),status=$('bootStatus');
@@ -121,17 +122,17 @@ $('boot').onclick=async()=>{
  $('calls').textContent='';
  let device,stage='x86-64';
  try{
-   const {data,trace,steps}=execute();
+   const {data,trace,steps,report}=boot();
    verifyFrame(data,false);draw(data);canvas.hidden=false;
-   $('calls').textContent=trace.join(' → ');
+   $('calls').textContent='PE64 · '+report.imports+' importaciones · '+report.descriptors+' DLL · '+trace.join(' → ');
    status.textContent=steps+' instrucciones · CPU verificada';
    stage='WebGPU';
    const adapter=await navigator.gpu?.requestAdapter();
    if(!adapter)throw Error('Adaptador no disponible');
    device=await adapter.requestDevice();
-   const pixels=await compute(device,data);
+   const pixels=await compute(device,data,true);
    verifyFrame(pixels,true);draw(pixels);
-   status.textContent+=' · WebGPU verificado · 8192 píxeles';
+   status.textContent+=' · WebGPU verificado · ExecuteIndirect · 8192 píxeles';
  }catch(e){
    status.textContent=(stage==='WebGPU'?status.textContent+' · ':'')+stage+' sin verificar · '+e.message;
  }finally{device?.destroy();$('boot').disabled=false}
