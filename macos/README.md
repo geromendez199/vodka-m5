@@ -18,7 +18,7 @@ El control de cabecera y archivos detecta algunos errores de instalación. No id
 
 ## Abrir desde Finder
 
-Hacé doble clic en **macos/Play.command** o ejecutá `bash macos/Play.command` desde la raíz. Si falta VODKA, descarga el ZIP oficial v0.8.1, comprueba su SHA-256 y lo extrae en `~/Library/Application Support/vodka-m5/v0.8.1`. No reinstala sobre una carpeta existente. Seleccioná el script de Apple y el prefijo si los pide. Elegí el juego. Tras la prueba de carga, confirmá Jugar.
+Hacé doble clic en **macos/Play.command** o ejecutá `bash macos/Play.command` desde la raíz. Si falta VODKA, descarga el ZIP oficial v0.8.1, comprueba su SHA-256 y lo extrae en `~/Library/Application Support/vodka-m5/v0.8.1`. No reinstala sobre una carpeta existente. Seleccioná el script de Apple y el prefijo si los pide. Elegí el juego. Tras la prueba de carga, elegí **Preparar y jugar** la primera vez. Para reutilizar la caché elegí **Jugar**.
 
 ## Diagnóstico por etapas
 
@@ -36,7 +36,7 @@ bash macos/run.sh --prepare "$game"
 bash macos/run.sh --play "$game"
 ```
 
-Ajustá las rutas. VODKA_BIN permite elegir otra carpeta con vodka.exe y shader-replace. El modo config inicia la CLI, dry-run carga el título sin ejecutarlo y prepare traduce shaders en modo rápido opcional. Solo play ejecuta la partida.
+Ajustá las rutas. VODKA_BIN permite elegir otra carpeta con vodka.exe y shader-replace. El modo config inicia la CLI, dry-run carga el título sin ejecutarlo y prepare traduce shaders en modo rápido opcional. Solo play ejecuta la partida. Ambos modos de preparación usan Series S y dos trabajadores para limitar la concurrencia. El modo rápido consulta el dispositivo y traduce shaders. Para validar además pipelines de cómputo y gráficos usados anteriormente, ejecutá `bash macos/run.sh --balanced "$game"`. La validación puede recurrir a WARP y no acredita el rendimiento de la GPU física.
 
 El launcher de Windows instala componentes que esta CLI no instala. D3DMetal debe proporcionar Direct3D 12, incluidas las funciones que usa VODKA. El soporte de Shader Model 6.6, las barreras mejoradas y la compilación de shaders siguen sin verificar. Si aparece un error de D3D12 o d3dcompiler_47.dll, conservá el primer mensaje y las versiones de macOS y GPTK. No copies DLL de sitios desconocidos.
 
@@ -45,3 +45,13 @@ El launcher de Windows instala componentes que esta CLI no instala. D3DMetal deb
 Se solicita Series S a 1280×720 con límite de 60 FPS, escalado propio del juego y generación de cuadros desactivada. Con F9 o Fn + F9 observá FPS y tiempo de cuadro. Tras un calentamiento, repetí el mismo recorrido de dos minutos al inicio y después de 15 minutos. Para 60 FPS hay unos 16,67 ms por cuadro. Anotá caídas, tirones, objetos ausentes y presión de memoria. Ocultá rutas personales al compartir registros.
 
 Para probar los comandos con un sustituto de GPTK usá `bash macos/test.sh`.
+
+## Registros de una prueba real
+
+Cada invocación crea una carpeta privada en `~/Library/Logs/vodka-m5/`. La terminal muestra la ruta. El script de Apple debe reenviar los argumentos, la salida estándar y el código de salida de VODKA. Si silencia la salida, el lanzador no puede confirmar los pasos.
+
+- `console.log` recoge el texto de la terminal y `exit-code` el estado del proceso o de la captura. Un cero sin la respuesta esperada puede fallar la validación.
+- `runtime.log` aparece si el motor pudo iniciar el registro. Estos archivos pueden contener rutas personales.
+- `resumen.txt` contiene solo métricas de la partida. VODKA publica periódicamente una ventana de tiempos, aproximadamente cada cinco segundos. El mínimo y el máximo corresponden a esas muestras. No son los extremos de todos los cuadros. Un resumen vacío significa que faltan mediciones.
+
+Para repetir la prueba, comprobá modelo, chip y memoria al inicio. Compará el mismo recorrido con la misma versión del kit. Revisá la imagen por separado. No se envía información automáticamente.

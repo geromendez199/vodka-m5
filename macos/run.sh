@@ -2,10 +2,10 @@
 # Compatible with the Bash 3.2 shipped by macOS.
 set -eu
 die() { echo "$*" >&2; exit 2; }
-usage='Usage: bash macos/run.sh --config | --dry-run GAME | --prepare GAME | --play GAME'
+usage='Usage: bash macos/run.sh --config | --dry-run GAME | --prepare GAME | --balanced GAME | --play GAME'
 case ${1:-} in
     --config) [ "$#" = 1 ] || die "$usage" ;;
-    --dry-run|--prepare|--play) [ "$#" = 2 ] || die "$usage" ;;
+    --dry-run|--prepare|--balanced|--play) [ "$#" = 2 ] || die "$usage" ;;
     *) die "$usage" ;;
 esac
 
@@ -46,8 +46,48 @@ if [ "$1" != --config ]; then
     done
     export LARP_GAME_DIR="$(winpath "$dir")"
     args=(run "$(winpath "$dir/${game##*/}")" --console series-s)
-    if [[ $1 == --prepare ]]; then args=(prepare-shaders "$LARP_GAME_DIR" --prepare-mode fast); fi
+    if [[ $1 == --prepare || $1 == --balanced ]]; then
+        mode=fast
+        if [[ $1 == --balanced ]]; then mode=balanced; fi
+        args=(prepare-shaders "$LARP_GAME_DIR" --prepare-mode "$mode" --console series-s --jobs 2)
+    fi
     if [ "$1" = --play ]; then args+=(--execute); fi
 fi
+# Keep each invocation separate so stale output cannot pass a later check.
+umask 077
+logs="$HOME/Library/Logs/vodka-m5"
+mkdir -p "$logs"
+session=$(mktemp -d "$logs/${1#--}.XXXXXXXX")
+echo "Registro local: $session"
+export LARP_LOG_FILE="$(winpath "$session/runtime.log")"
+export LARP_LOG=info
 cd "$bin"
-exec "$runner" "$prefix" "$(winpath "$bin/vodka.exe")" "${args[@]}"
+set -o pipefail
+status=0
+"$runner" "$prefix" "$(winpath "$bin/vodka.exe")" "${args[@]}" 2>&1 | tee "$session/console.log" || status=$?
+echo "$status" > "$session/exit-code"
+if [[ $1 == --play ]]; then
+    if [[ -s $session/runtime.log ]]; then
+        source_log="$session/runtime.log"
+    else
+        source_log="$session/console.log"
+    fi
+    LC_ALL=C awk -f "$root/macos/report.awk" "$source_log" | tee "$session/resumen.txt"
+fi
+if ((status != 0)); then
+    echo "Falló $1 (código $status). Revisá $session/console.log" >&2
+    exit "$status"
+fi
+case $1 in
+    --config)
+        if grep -q '^POLICY VIOLATION:' "$session/console.log"; then
+            die "Elegí directorios de datos y caché fuera del repositorio."
+        fi
+        marker='^data_dir[[:space:]]*:' ;;
+    --dry-run) marker='^not executing [(]pass --execute to start the title[)]' ;;
+    --prepare|--balanced) marker='^prepared[[:space:]]+[1-9][0-9]*/[1-9][0-9]* shaders' ;;
+    --play)
+        [[ -s $session/resumen.txt ]] || die "No se registraron mediciones de FPS. No se pudo confirmar el renderizado."
+        exit 0 ;;
+esac
+grep -Eq "$marker" "$session/console.log" || die "No se confirmó $1. Revisá el registro y que GPTK reenvíe la salida de VODKA."
