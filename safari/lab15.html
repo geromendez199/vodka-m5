@@ -1,0 +1,30 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VODKA Lab 15 · Chrome</title><style>body{font:16px system-ui;background:#101827;color:#eaf2ff;max-width:900px;margin:auto;padding:2rem}button,input{font:inherit}button{padding:.7rem 1rem;background:#89bbff;border:0;border-radius:.5rem;cursor:pointer}pre{white-space:pre-wrap;background:#17243a;padding:1rem;border-radius:.5rem}a{color:#a8ceff}</style><h1>VODKA Lab 15</h1><p>Verificá diez shaders reales con WebGPU en Chrome. Elegí la carpeta <code>shader-replace</code> de VODKA v0.8.1. Los archivos se procesan en este navegador.</p><input id="files" type="file" multiple webkitdirectory aria-label="Carpeta shader-replace"><button id="run">Ejecutar verificación</button><pre id="log" role="status">Esperando archivos.</pre><p><a href="./prueba.html">Volver a VODKA Safari Lab</a></p><script type="module">
+import {hashes} from './runtime/batch-hashes.mjs';
+import {checkBatch} from './runtime/batch-check.mjs';
+import {checkHistogram} from './runtime/histogram-check.mjs';
+import {binaryShader} from './runtime/binary.mjs';
+const log=document.querySelector('#log'),run=document.querySelector('#run'),files=document.querySelector('#files');
+const targets={...hashes,b1317a:'0aa7f0d41606b890fbffff0aab3ec777b89dc6228468d9c2601b32fa1553a8e3'};
+run.onclick=async()=>{
+ run.disabled=true;log.textContent='';let device;
+ try{
+  const selected=[...files.files];let count=0,bytes=0;
+  if(!selected.length)throw Error('Elegí la carpeta shader-replace.');
+  const adapter=await navigator.gpu?.requestAdapter();
+  if(!adapter)throw Error('WebGPU no está disponible en este Chrome.');
+  device=await adapter.requestDevice();
+  for(const [id,expected] of Object.entries(targets)){
+   const file=selected.find(f=>f.name.startsWith(id)&&f.name.endsWith('.dxil'));
+   if(!file){log.textContent+=id+' · falta archivo\n';continue}
+   const data=new Uint8Array(await file.arrayBuffer());
+   const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',data))].map(v=>v.toString(16).padStart(2,'0')).join('');
+   if(hash!==expected){log.textContent+=id+' · SHA-256 incorrecto\n';continue}
+   try{
+    const n=id==='b1317a'?await checkHistogram(device,binaryShader(data)):(await checkBatch(device,id,data)).compared;
+    count++;bytes+=n;log.textContent+=id+' · OK · '+n+' bytes\n';
+   }catch(e){log.textContent+=id+' · error · '+e.message+'\n'}
+  }
+  log.textContent+='\nVerificados '+count+'/10 · '+bytes+' bytes comparados';
+ }catch(e){log.textContent+='Error · '+e.message}finally{device?.destroy();run.disabled=false}
+};
+</script></html>
