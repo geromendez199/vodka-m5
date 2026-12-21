@@ -94,16 +94,25 @@ export function verifyFrame(data,gpu){
 export function histogramLimits(limits,bytes){
  const required={maxComputeWorkgroupStorageSize:1088,maxComputeInvocationsPerWorkgroup:256,
    maxComputeWorkgroupSizeX:256,maxComputeWorkgroupSizeY:1,maxComputeWorkgroupSizeZ:1,
-   maxStorageBuffersPerShaderStage:3,maxUniformBuffersPerShaderStage:1,
+   maxSampledTexturesPerShaderStage:0,maxStorageBuffersPerShaderStage:3,maxUniformBuffersPerShaderStage:1,
    maxBindingsPerBindGroup:4,maxUniformBufferBindingSize:48,maxComputeWorkgroupsPerDimension:1,
    maxStorageBufferBindingSize:bytes,maxBufferSize:bytes};
  for(const [key,n] of Object.entries(required))
    if(!(limits?.[key]>=n))throw Error('WebGPU insuficiente: '+key+' requiere '+n);
 }
 export async function histogramPipeline(device,code){
- histogramLimits(device?.limits,48);
+ return cfgPipeline(device,{code,width:256,shape:[256,1,1],sharedBytes:1088});
+}
+export async function cfgPipeline(device,{code,width,shape,chunks=1,sharedBytes,spill,sampled},bytes=128){
+ const [x,y,z]=chunks>1?[width,1,1]:shape;
+ const need={maxComputeWorkgroupStorageSize:sharedBytes,maxComputeInvocationsPerWorkgroup:x*y*z,
+   maxComputeWorkgroupSizeX:x,maxComputeWorkgroupSizeY:y,maxComputeWorkgroupSizeZ:z,
+   maxStorageBuffersPerShaderStage:spill?4:3,maxSampledTexturesPerShaderStage:sampled?1:0,
+   maxBindingsPerBindGroup:spill?6:sampled?5:4,maxUniformBuffersPerShaderStage:1,
+   maxUniformBufferBindingSize:48,maxStorageBufferBindingSize:Math.max(bytes,spill||0),maxBufferSize:Math.max(bytes,spill||0)};
+ for(const [k,n] of Object.entries(need))if(!(device.limits[k]>=n))throw Error(k+' requires '+n);
  const module=device.createShaderModule({code});
- if(module.getCompilationInfo){
+ {
    const {messages}=await module.getCompilationInfo();
    const errors=messages.filter(m=>m.type==='error');
    if(errors.length)throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'));
@@ -113,17 +122,25 @@ export async function histogramPipeline(device,code){
 
 export async function dispatchHistogram(device,pipeline,input,{alternate=false,skip=false}={}){
  if(!(input instanceof Uint32Array)||input.length>65536)throw Error('Entrada fuera de rango');
- const n=input.length,src=8,dst=src+n+4;
- const words=dst+n+4;
+ const n=input.length,src=16,dst=src+4*n+4;
+ const words=dst+4*n+4;
  histogramLimits(device.limits,words*4);
- const cb=new Uint32Array(12),raw=new Uint32Array(5),bases=new Uint32Array(8);
+ const cb=new Uint32Array(12),raw=new Uint32Array(5),bases=new Uint32Array(32);
  // The original indexes three consecutive descriptors via (cb[5]+k*32)>>5.
  cb[5]=alternate?64:0;cb[6]=2;cb[10]=skip?1:0;
  const ids=alternate?[6,2,4]:[1,5,3];
  raw.set(ids,cb[5]>>5);
- bases[ids[0]]=src;bases[ids[1]]=dst;bases[ids[2]]=1;
+ bases[4*ids[0]]=src;bases[4*ids[1]]=dst;
  const heap=new Uint32Array(words).fill(0xdeadbeef);
- heap[3]=n;heap.set(input,src);
+ heap[8]=n;input.forEach((v,i)=>heap[src+4*i]=v);
+ const result=await dispatchCFG(device,pipeline,{cb,raw,bases,heap});
+ for(let i=0;i<words;i++){
+   if((skip||i<dst||i>=dst+4*n)&&result[i]!==heap[i])throw Error('Escritura inesperada '+i);
+ }
+ return Uint32Array.from({length:n},(_,i)=>result[dst+4*i]);
+}
+
+export async function dispatchCFG(device,pipeline,{cb,raw,bases,heap,texture,spill}){
  const U=GPUBufferUsage,allocated=[];
  function alloc(size,usage){
    const b=device.createBuffer({size,usage});allocated.push(b);return b;
@@ -136,8 +153,16 @@ export async function dispatchHistogram(device,pipeline,input,{alternate=false,s
      device.queue.writeBuffer(buf,0,data);
      return buf;
    });
-   const group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),
-     entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))});
+   const entries=buffers.map((buffer,binding)=>({binding,resource:{buffer}}));
+   if(texture){
+     const {size,data}=texture;
+     const tex=device.createTexture({size,format:'rgba8unorm',usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
+     allocated.push(tex);
+     device.queue.writeTexture({texture:tex},data,{bytesPerRow:size[0]*4,rowsPerImage:size[1]},size);
+     entries.push({binding:4,resource:tex.createView({dimension:'2d-array'})});
+   }
+   if(spill)entries.push({binding:5,resource:{buffer:alloc(spill,U.STORAGE)}});
+   const group=device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries});
    const read=alloc(heap.byteLength,U.MAP_READ|U.COPY_DST);
    const encoder=device.createCommandEncoder(),pass=encoder.beginComputePass();
    pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.dispatchWorkgroups(1);pass.end();
@@ -149,10 +174,7 @@ export async function dispatchHistogram(device,pipeline,input,{alternate=false,s
    await read.mapAsync(GPUMapMode.READ);
    const result=new Uint32Array(read.getMappedRange()).slice();
    read.unmap();
-   for(let i=0;i<words;i++){
-     if((skip||i<dst||i>=dst+n)&&result[i]!==heap[i])throw Error('Escritura inesperada '+i);
-   }
-   return result.slice(dst,dst+n);
+   return result;
  }finally{
    if(pending)await device.popErrorScope();
    allocated.forEach(b=>b.destroy());

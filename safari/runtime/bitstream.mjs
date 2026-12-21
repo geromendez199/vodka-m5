@@ -110,16 +110,33 @@ export function signedVBR(n){
  return n%2?-(n-1)/2:n/2;
 }
 export function functionRecords(rows){
- const symbols=new Map(),values=[],instructions=[];
+ const symbols=new Map(),values=[],instructions=[],types=[],shared=[];
+ const floats=new Set();
+ let type;
+
  let blocks=0;
  for(const [block,k,...a] of rows){
+   if(block===17&&k!==1&&k!==19)types.push([k,...a]);
+   if(block===8&&k===7){
+     const t=types[a[0]];
+     check(t&&[7,11,3].includes(t[0]));
+     shared.push(t[0]===11?t[1]:1);
+   }
    if(block===14&&k===1)symbols.set(a[0],String.fromCharCode(...a.slice(1)));
    if(block===8&&(k===7||k===8))values.push({global:values.length});
    if(block===11){
-     if(k===1)continue;
+     if(k===1){type=a[0];continue}
+     if(types[type]?.[0]===3)floats.add(values.length);
+     if(k===6){values.push(a[0]>>>0);continue}
+     if(k===20){
+       check(a.length===7&&values[a[4]]===0&&a[2]===0);
+       const offset=values[a[6]];
+       check(Number.isInteger(offset)&&offset<shared[a[3]]);
+       values.push({ptr:'lds'+a[3]+'['+offset+']'});continue;
+     }
      if(k===2)values.push(0);
      else if(k===3)values.push(null);
-     else if(k===4)values.push(signedVBR(a[0])>>>0);
+     else if(k===4)values.push(types[type]?.[1]===1?signedVBR(a[0])&1:signedVBR(a[0])>>>0);
      else if(k===7)values.push(a.map(i=>{check(typeof values[i]==='number');return values[i]}));
      else check(false);
    }
@@ -129,7 +146,7 @@ export function functionRecords(rows){
    }
  }
  check(blocks>0);
- return {blocks,values,symbols,instructions};
+ return {blocks,values,symbols,instructions,shared,types,floats};
 }
 
 // Resolve the entry point's numthreads tuple from the DXIL metadata graph.

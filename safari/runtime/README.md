@@ -113,7 +113,7 @@ El binding 0 contiene tres vec4u de constantes. El 1 corresponde a t252, espacio
 
 Las siete entradas de orden unívoco producen 21.524 bytes para comparación directa. El caso vacío comprueba los centinelas. Para los 1.027 valores distintos con claves repetidas se comprueban el orden por byte superior y la igualdad de multiconjuntos. Los índices asignados por atomicAdd dentro del mismo grupo de claves dependen del orden de ejecución de los hilos. El grupo desactivado debe conservar todo el heap. corpus.mjs cuenta cada archivo DXIL y acredita el objetivo solo tras compilar, ejecutar y verificar la salida. El resultado con 0.8.1 fue 1/97.
 
-### Nueve candidatos siguientes
+### Candidatos identificados en Lab 14
 
 La selección usa la longitud de la función desensamblada con DXC. Los prefijos identifican los archivos de shader-replace. Todos requieren adaptar el CFG y validar recursos, tipos, metadatos y datos de referencia propios.
 
@@ -127,4 +127,23 @@ La selección usa la longitud de la función desensamblada con DXC. Los prefijos
 | 0aa793 | 1024 | switch, 23 PHI, bufferLoad/Store i32, udiv, urem, conversión f16 en ambas direcciones y operaciones transcendentes |
 | 32ed07 y 5f13c9 | 32 | allocateRayQuery, TraceRayInline, Proceed, StateScalar, waveGetLaneIndex, waveReadLaneFirst y rawBufferStore |
 
-Los grupos de 1024 requieren otra estrategia cuando el límite es 256. Las consultas de rayos y las operaciones de onda necesitan una implementación portable equivalente en dispositivos sin esas funciones.
+Lab 15 aborda los grupos de 1024 y las operaciones de onda de este lote.
+
+## Lab 15 · Verificación de diez módulos
+
+Desde `safari/runtime`, con Node 24 y la carpeta original de VODKA 0.8.1 disponible localmente, ejecutá el corpus completo y el lote de navegador.
+
+```sh
+npm install --no-save --package-lock=false webgpu@0.4.0
+node corpus.mjs "/ruta/a/v0.8.1/shader-replace"
+python3 batch-browser.py "/ruta/a/v0.8.1/shader-replace" --serve
+```
+
+Abrí la URL de loopback que imprime Python en Safari o Chrome en esa misma máquina. En Windows usá `py -3` en lugar de `python3`. Este modo usa la biblioteca estándar. Para automatizar Chromium con Playwright instalado, ejecutá `python3 batch-browser.py "$ROOT/shader-replace" --executable /usr/bin/chromium`. Agregá `--swiftshader` únicamente en pruebas por software.
+
+Cada módulo del lote se identifica por SHA-256 antes del despacho. El contador requiere diagnósticos de compilación sin errores, creación del pipeline y comparación CPU contra lectura WebGPU. El navegador verifica solo esos diez archivos. Node recorre también el resto del corpus. Las consultas de rayos se informan como `unsupported-webgpu-feature`.
+
+- `dxil-wgsl.mjs` emite un dispatcher por bloque y puntos de reanudación después de barreras o reducciones. Conserva los valores SSA entre fases y copia los PHI en paralelo. El perfil cubre operaciones concretas de estos módulos. La multiplicación de 64 bits se limita a la extracción de la mitad alta de un producto de dos u32.
+- La tabla de descriptores contiene base en palabras o capa, desplazamiento en bytes, ancho y alto. La textura de lectura es un array 2D RGBA8. Las texturas de lectura y escritura 2D y 3D se representan linealmente en el heap. Se admite carga de texel de nivel cero sin filtrado.
+- Los grupos de 1024 usan cuatro tandas de 256. Las reducciones de eae349 usan ondas lógicas de 32 con control uniforme dentro de cada onda. El bucle de 0aa793 guarda 16 KiB de memoria compartida en un buffer de almacenamiento exclusivo para un grupo. El corredor despacha un grupo por prueba.
+- A los 21.524 bytes del histograma se suman 540.608 bytes de heaps completos, incluidos datos de entrada y centinelas. Las listas de 1aa247, d3c330 y ecbdc6 se ordenan por registros RGBA antes de comparar porque atomicAdd no fija el orden. Los dos últimos verifican proyecciones constantes en dos regiones y distintos desplazamientos del contador. Las pruebas cubren entradas deterministas, sin garantizar cada rama ni equivalencia general con el controlador D3D12.

@@ -1,4 +1,4 @@
-import {lowerHistogram} from './histogram.mjs';
+import {translateCFG} from './dxil-wgsl.mjs';
 import {ramp,ramp66} from './binary-code.mjs';
 import {bitcode,records} from './bitstream.mjs';
 
@@ -10,7 +10,7 @@ function check(ok){if(!ok)throw Error('DXIL binario fuera del perfil CS 6.0/6.6'
 export function binaryShader(bytes){
  const rows=records(bitcode(bytes));
  const start=rows.findIndex(r=>r[0]===12);
- if(rows[start]?.[2]===17)return lowerHistogram(rows);
+ if(rows[start]?.[2]>1)return translateCFG(rows).code;
  check(start>0&&start<=256);
  const profile=layouts.indexOf(header(rows));
  check(profile>=0&&rows[start]?.join()==='12,1,1');
