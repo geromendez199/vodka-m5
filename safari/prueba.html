@@ -17,20 +17,25 @@ aside{border-top:1px solid #484563;padding:15px 0;margin-top:28px}#result{white-
 select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #635584;padding:11px;margin-top:12px;border-radius:12px}select:disabled{opacity:.7}
 </style>
 <main>
-<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 05</span></header>
-<h1>Texturas de VODKA</h1>
+<header><a href="./index.html">← Bahía Solar</a><span>VODKA / LAB 06</span></header>
+<h1>Shaders de VODKA</h1>
 <p>El módulo Rust de VODKA reconstruye la textura de los carteles de Bahía Solar. WebGPU dibuja sus diez niveles de detalle.</p>
 <canvas id="view" width="512" height="256" aria-label="Ciudad al atardecer reflejada en el agua"></canvas>
 <select disabled id="viewMode" aria-label="Etapa de la textura">
 <option value="raw">Memoria de GPU · sin reordenar</option>
 <option selected value="decoded">Imagen reconstruida · 512 × 256</option>
 <option id="finalView" value="final" disabled>WebGPU · con luz AVX2</option></select>
+<select id="profile" aria-label="Efecto"><option value="neon">Neón</option><option value="mono">Monocromo</option><option value="negative">Negativo</option><option value="print">Serigrafía</option></select>
 <button id="run">Ejecutar prueba local</button>
+<a id="city" hidden>Ver efecto en la ciudad sin la luz AVX2 ↗</a>
 <section>Rust → Wasm <output id="texture">Pendiente</output></section>
 <section>AVX2 → Wasm <output id="cpu">Pendiente</output></section>
 <section>Trabajadores <output id="mode">Pendiente</output></section>
 <section>WebGPU <output id="gpu">Pendiente</output></section>
-<p id="note" role="status">La prueba usa una rutina propia y un shader WGSL fijo. No ejecuta juegos ni mide FPS.</p>
+<p id="note" role="status">VODKA traduce operaciones de color GFX10 a WGSL. No ejecuta juegos ni mide FPS.</p>
+<details><summary>Ver instrucciones GFX10 y WGSL</summary><pre style="overflow:auto" id="code"></pre></details>
+<aside><h2>Inspeccionar DXIL</h2><p>Metadatos de un contenedor DXBC de hasta 4 MiB. El archivo queda en tu dispositivo y no se ejecuta.</p>
+<label>Elegir shader<input type="file" id="dx"></label><pre style="white-space:pre-wrap;overflow-wrap:anywhere" role="status" id="metadata"></pre></aside>
 <aside>
 <h2>¿Qué falta para arrancar?</h2>
 <p>VODKA para Windows v0.8.1 importa 387 funciones de 34 bibliotecas. El módulo de texturas es solo una parte de VODKA. Faltan el cargador, las llamadas de sistema y el soporte de shaders del título. No carga el ejecutable de Windows.</p>
@@ -39,5 +44,5 @@ select{font:inherit;color:white;background:#272242;width:100%;border:1px solid #
 <label>Elegir archivo local<input type="file" id="input" aria-label="Elegir archivo local"></label>
 <p role="status" id="result"></p>
 </aside><p><a href="https://github.com/geromendez199/vodka-m5/tree/main/safari/runtime">Código y compilación</a> · <a href="./credits.txt">Licencias</a></p></main>
-<script src="probe.js?v=5"></script>
+<script src="probe.js?v=6"></script>
 </html>

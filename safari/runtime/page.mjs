@@ -1,6 +1,6 @@
 import {parallel} from './job.mjs';
 import {skyline,tint,width,height,verify} from './fixture.mjs';
-import {renderLevels} from './d3d.mjs';
+import {translate,checkShader,loadShader} from './shader.mjs';
 import {loadTexture} from './texture.mjs';
 import {audit} from './audit.mjs';
 const $=id=>document.getElementById(id);
@@ -26,7 +26,7 @@ function dispatch(job){
 }
 $('run').onclick=async()=>{
  $('run').disabled=true;
- views=null;
+ const name=$('profile').value; $('profile').disabled=true; $('code').textContent=''; $('city').hidden=true; views=null;
  $('viewMode').disabled=true;
  $('texture').textContent='Cargando';
  $('cpu').textContent='Pendiente';$('gpu').textContent='Pendiente';$('mode').textContent='Preparando';
@@ -59,15 +59,14 @@ $('run').onclick=async()=>{
    $('cpu').textContent='131.072 píxeles correctos';
    stage='gpu';
    $('gpu').textContent='Dibujando…';
+   const shader=translate(await loadShader(),name);
+   $('code').textContent=shader.asm+'\n'+shader.wgsl;
    const adapter=await navigator.gpu?.requestAdapter();
    if(!adapter)throw Error('No se encontró un adaptador WebGPU');
    d=await adapter.requestDevice();
-   // Tint the full-resolution level. Preserve smaller levels for byte comparison.
-   const gpu=await renderLevels(d,[{data:out,width,height},...levels.slice(1)]);
-   verify(decoded,gpu[0]);
-   for(let i=1;i<gpu.length;i++){
-     if(!gpu[i].every((v,k)=>v===levels[i].data[k]))throw Error('Diferencia en WebGPU nivel '+i);
-   }
+   const gpu=await checkShader(d,[{data:out,width,height},...levels.slice(1)],shader);
+   $('finalView').textContent='WebGPU · '+shader.label+' + luz AVX2';
+   $('city').href='./index.html?shader='+name; $('city').hidden=false;
    views.final=gpu[0];
    $('finalView').disabled=false;
    $('viewMode').value='final';
@@ -79,7 +78,7 @@ $('run').onclick=async()=>{
    if(stage==='texture')$('cpu').textContent='Sin ejecutar';
    if(stage!=='gpu')$('gpu').textContent='Sin ejecutar';
    $('note').textContent=String(error.message||error).slice(0,180);
- }finally{d?.destroy();$('run').disabled=false}
+ }finally{d?.destroy();$('profile').disabled=false;$('run').disabled=false}
 };
 $('input').onchange=async event=>{
  const file=event.target.files[0];
@@ -97,4 +96,15 @@ $('input').onchange=async event=>{
      '\nNo se cargó ni ejecutó este programa.';
  }catch(error){$('result').textContent=String(error.message||error)}
  finally{$('input').disabled=false}
+};
+$('dx').onchange=async event=>{
+ const file=event.target.files[0];
+ if(!file)return;
+ event.target.value='';
+ $('dx').disabled=true;
+ try{
+   if(file.size>4194304)throw Error('El límite es de 4 MiB.');
+   $('metadata').textContent=(await loadShader())(1,new Uint8Array(await file.arrayBuffer()));
+ }catch(e){$('metadata').textContent=String(e.message)}
+ finally{$('dx').disabled=false}
 };

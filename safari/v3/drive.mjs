@@ -1,3 +1,4 @@
+import {translate,checkShader,loadShader,profiles} from '../runtime/shader.mjs';
 import {loadTexture} from '../runtime/texture.mjs';
 import {getGamepadState} from '../runtime/host.mjs';
 import {inspect} from './inspect.mjs';
@@ -266,7 +267,7 @@ function tick(now){
    else samples.push(delta);
    car=tour((now-started)/1000);
    if(now-started>=60000){
-     report='VODKA Lab 05 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+$('texture').textContent+'\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
+     report='VODKA Lab 06 · WebGL 2 · Ruta automática · '+screen.width+'×'+screen.height+' · 60 s\n'+$('texture').textContent+'\n'+metrics(samples)+'\nPrimer 25 % de cuadros · '+metrics(samples.slice(0,Math.ceil(samples.length/4)))+'\nÚltimo 25 % · '+metrics(samples.slice(-Math.ceil(samples.length/4)));
      menu(report);return;
    }
  }else{
@@ -283,6 +284,21 @@ function tick(now){
 }
 async function billboards(){
  const {levels}=await loadTexture();
+ const name=new URLSearchParams(location.search).get('shader');
+ let status='Texturas · Rust → Wasm · 10 niveles';
+ if(Object.hasOwn(profiles,name)){
+   let device;
+   try{
+     const shader=translate(await loadShader(),name);
+     const adapter=await navigator.gpu.requestAdapter();
+     device=await adapter.requestDevice();
+     const pixels=await checkShader(device,levels,shader);
+     levels.forEach((level,i)=>level.data=pixels[i]);
+     status='GFX10 → WebGPU · '+shader.label+' · 10 niveles';
+   }catch{status='Efecto no disponible · carteles originales'}
+   finally{device?.destroy()}
+ }
+ $('texture').textContent=status;
  const base=levels[0];
  const texture=new T.DataTexture(base.data,base.width,base.height);
  texture.colorSpace=T.SRGBColorSpace;
@@ -310,9 +326,7 @@ async function start(){
    $('bridge').textContent='Velocidad · JavaScript de respaldo';
  }
  $('bench').disabled=true;
- billboards().then(()=>{
-   $('texture').textContent='Texturas · Rust → Wasm · 10 niveles';
- }).catch(()=>{
+ billboards().catch(()=>{
    $('texture').textContent='Texturas sin cargar · ciudad sin carteles';
  }).finally(()=>{texturePending=false;$('bench').disabled=lost||$('memory').disabled});
  size();requestAnimationFrame(tick);

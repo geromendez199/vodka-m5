@@ -37,13 +37,15 @@ for(const shared of [false,true]){
    fetch:async name=>new Response(readFileSync(resolve(root,name))),
    ...globals,Worker,navigator:{gpu},document:{getElementById:node},window:{crossOriginIsolated:shared},
    ImageData:class {constructor(bytes){this.data=bytes}},setTimeout,clearTimeout,
-   Uint8Array,Uint8ClampedArray,SharedArrayBuffer
+   TextDecoder,Uint8Array,Uint8ClampedArray,SharedArrayBuffer
  });
+ node('profile').value='negative';
  await node('run').onclick();
  assert.equal(workers,2);
  assert.equal(node('gpu').textContent,'699.052 bytes correctos',node('note').textContent);
  assert.equal(node('mode').textContent,shared?'2 · memoria compartida':'2 · transferencia');
- verify(skyline(),image.data);
+ verify(skyline(),image.data.map((v,i)=>i%4===3?v:255-v));
+ assert.match(node('code').textContent,/v_xor_b32/);
  assert.equal(node('texture').textContent,'10 niveles correctos');
  node('viewMode').value='decoded';node('viewMode').onchange();
  const base=skyline();for(let i=3;i<base.length;i+=4)base[i]=255;

@@ -1,6 +1,6 @@
-# Lab 05 · Texturas de VODKA
+# Lab 06 · Texturas de VODKA
 
-Abrí **Menú → Probar texturas de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
+Abrí **Menú → Probar shaders de VODKA** en [Bahía Solar](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La prueba reconstruye una imagen original de 512 × 256 desde bahia.bin. Podés alternar entre la disposición en memoria del nivel principal, la textura reconstruida y el resultado iluminado. No necesita archivos del juego. La compatibilidad se limita a los casos siguientes.
 
 | Etapa | Implementación | Límite |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Abrí **Menú → Probar texturas de VODKA** en [Bahía Solar](https://vodka-saf
 | CPU | El traductor divide cada YMM de 256 bits en dos v128 de Wasm SIMD. El kernel de shade.s carga tres vectores, suma con saturación por byte, fija el alfa y guarda ocho píxeles. | Solo formas VEX de VMOVDQU con punteros RCX/RDX/R8/R9, VPADDUSB, VPADDD, VPSUBD, VPAND, VPOR y VPXOR entre registros, VZEROUPPER final y RET. No hay saltos, excepciones ni CPU completa. |
 | Memoria | Dos Web Workers con una memoria Wasm compartida cuando el sitio permite aislamiento entre orígenes. Cada uno escribe en un rango exclusivo. En otro caso transfieren lotes a memorias independientes. | 16 MiB por memoria como máximo. No emula hilos de Windows o Xbox. |
 | Funciones de Xbox | Asignación y liberación por desplazamientos con alineación inspirada en XMemAllocDefault y XMemFreeDefault. La conducción libre usa el formato PadState de 28 bytes del repo para mandos estándar. | Funciones JavaScript, sin COM, tablas de importación nativas ni servicios de consola. |
-| Gráficos | Subconjunto de comandos estilo D3D12 en JavaScript. Convierte descriptores de textura RGBA8, copias, estados y un dibujo de tres vértices a WebGPU. Comprueba 699.052 bytes recuperados. El nivel mayor recibe la luz AVX2. Los otros nueve se comparan sin cambios. | No intercepta llamadas nativas. Solo una textura de entrada y un shader WGSL propio. Sin DXIL, shaders del título, presentaciones ni equivalencia general de barreras. |
+| Gráficos | Subconjunto de comandos estilo D3D12 en JavaScript. Convierte descriptores de textura RGBA8, copias, estados y un dibujo de tres vértices a WebGPU. Comprueba 699.052 bytes recuperados. El nivel mayor recibe la luz AVX2. El efecto GFX10 se verifica en los diez niveles. | No intercepta llamadas nativas. Solo una textura de entrada y cuatro programas de color traducidos a WGSL. Sin DXIL, shaders del título, presentaciones ni equivalencia general de barreras. |
 
 El inspector opcional lee un PE32+ x64 de hasta 64 MiB en memoria local y cuenta las importaciones normales. No resuelve importaciones, analiza importaciones diferidas ni ejecuta el archivo. No detecta cargas dinámicas. Los 387 símbolos en 34 bibliotecas corresponden al ejecutable portable oficial de VODKA v0.8.1, no al título. El número no implica que se necesiten todos para arrancar. La prueba de imagen y la conducción libre son rutas distintas.
 
@@ -24,3 +24,17 @@ Desde este directorio con Node 24, ejecutá `node test.mjs`. En Linux x86-64 con
 Para probar WebGPU en Node con Vulkan, instalá el paquete webgpu 0.4.0 en un directorio de pruebas externo y definí DAWN con la ruta absoluta de su index.js. Configurá el controlador Vulkan disponible en ese equipo. Ejecutá `node test.mjs` y `node bundled-test.mjs`. El segundo usa dos hilos de Node y adaptadores mínimos para Worker y DOM. No mide rendimiento de hardware del usuario.
 
 Para reconstruir los tres archivos JS, instalá las dependencias de ../v3 con npm y ejecutá `sh build.sh`. Se requiere HTTPS para WebGPU en el navegador.
+
+## Lab 06 · GFX10 y DXIL
+
+El adaptador shader_host.rs enlaza los módulos gfx10, dxbc y dxil de larp-shader. En la prueba, elegí un efecto y pulsá Ejecutar. El enlace a la ciudad vuelve a preparar los carteles una vez con ese programa sin luz AVX2. Si WebGPU falla se mantienen los originales. WebGL 2 dibuja la ciudad.
+
+El perfil usa v0 a v3 como canales RGBA8, hasta 16 registros, operaciones enteras VOP1/VOP2, salida MRT0 y fin de programa. Se comparan los resultados con funciones JavaScript independientes. El inspector DXBC solo lee metadatos de DXIL. No compila LLVM ni ejecuta código local.
+
+Desde safari/runtime compilá con Rust 1.98.1 y ejecutá las pruebas. DAWN activa el cotejo gráfico. DXIL_DIR permite cotejar opcionalmente los encabezados con el ejecutable nativo.
+
+```sh
+rustc --edition 2024 --target wasm32-unknown-unknown --crate-type cdylib -C opt-level=s -C panic=abort -C strip=symbols shader_host.rs -o ../shader.wasm
+rustc --edition 2024 -O shader_host.rs -o /tmp/vodka-shader
+NATIVE_SHADER=/tmp/vodka-shader node shader-test.mjs
+```

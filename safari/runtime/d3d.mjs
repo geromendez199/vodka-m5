@@ -1,13 +1,15 @@
 // JS-level subset of the D3D12 copy / graphics command-list contract.
-// RGBA8 mip chains, one prebuilt fullscreen pipeline, no DXIL decoder.
+// RGBA8 mip chains, one fullscreen pipeline with a translated integer color function.
 export const COPY_DEST=0x400, COPY_SOURCE=0x800, PIXEL_SHADER_RESOURCE=0x80, RENDER_TARGET=4;
-const shader=`
+const shader=(shade='fn shade(rgba:vec4u)->vec4u{return rgba;}')=>`
+${shade}
 @group(0) @binding(0) var image: texture_2d<f32>;
 @vertex fn vertex(@builtin(vertex_index) i:u32)->@builtin(position) vec4f {
   return vec4f(f32((i<<1u)&2u)*2.-1.,f32(i&2u)*2.-1.,0.,1.);
 }
 @fragment fn pixel(@builtin(position) p:vec4f)->@location(0) vec4f {
-  return textureLoad(image,vec2i(p.xy),0);
+  let rgba=vec4u(round(textureLoad(image,vec2i(p.xy),0)*255.0));
+  return vec4f(shade(rgba)&vec4u(255u))/255.0;
 }`;
 function check(ok){if(!ok)throw Error('Estado o recurso D3D12 incompatible')}
 export class CommandList {
@@ -71,7 +73,7 @@ function mipSize(r,level){
 export async function render(device,pixels,width,height){
   return (await renderLevels(device,[{data:pixels,width,height}]))[0];
 }
-export async function renderLevels(device,levels){
+export async function renderLevels(device,levels,shade){
   const {width,height}=levels[0];
   let bytes=0;
   const footprints=levels.map(({data,width:w,height:h},i)=>{
@@ -86,7 +88,7 @@ export async function renderLevels(device,levels){
     const {offset,pitch}=footprints[i];
     for(let y=0;y<h;y++)staging.set(data.subarray(y*w*4,(y+1)*w*4),offset+y*pitch);
   });
-  const module=device.createShaderModule({code:shader});
+  const module=device.createShaderModule({code:shader(shade)});
   const pipeline=await device.createRenderPipelineAsync({layout:'auto',vertex:{module,entryPoint:'vertex'},
     fragment:{module,entryPoint:'pixel',targets:[{format:'rgba8unorm'}]}});
   const list=new CommandList(device,pipeline);
