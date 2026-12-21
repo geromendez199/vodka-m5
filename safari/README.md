@@ -1,4 +1,8 @@
-# Bahía Solar 3.2 · Safari y Chrome
+# Bahía Solar · Lab 04
+
+[Prueba de AVX2, memoria, mandos y WebGPU](runtime/README.md). El menú permite elegir entre la ciudad y la verificación de una imagen completa. El proyecto no ejecuta juegos comerciales.
+
+## Conducción libre
 
 Abrí el [sitio privado](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site) y mirá el estado en Menú. En conducción libre, el cálculo de velocidad usa una pequeña rutina x86-64 original traducida a WebAssembly. Si falla la inicialización se conserva el cálculo en JavaScript. La vuelta automática utiliza una trayectoria fija y no evalúa la traducción.
 

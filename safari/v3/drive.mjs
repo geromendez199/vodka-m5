@@ -1,3 +1,4 @@
+import {getGamepadState} from '../runtime/host.mjs';
 import {inspect} from './inspect.mjs';
 import guest from './guest.mjs';
 import {compileVelocity} from './bridge.mjs';
@@ -149,15 +150,17 @@ const action=e=>keyboard[e.key]||keyboard[e.key.toLowerCase()];
 window.onkeydown=e=>{if(action(e)&&!paused&&!started){e.preventDefault();keys.add(action(e))}};
 window.onkeyup=e=>keys.delete(action(e));
 window.onblur=clearInput;
+const padBytes=new Uint8Array(28),padView=new DataView(padBytes.buffer);
 function controls(){
  const on=k=>Number(keys.has(k)||[...touches.values()].includes(k));
  let pad;
  try{pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.mapping==='standard')}catch{}
- const axis=pad?.axes[0]||0;
- const trigger=i=>pad?.buttons[i]?.value||0;
+ getGamepadState(pad,padBytes);
+ const axis=padView.getFloat32(12,true);
+ const bit=mask=>Number(!!(padView.getUint32(0,true)&mask));
  const clamp=v=>Math.max(-1,Math.min(1,v));
- return [clamp(on('up')-on('down')+trigger(7)-trigger(6)+trigger(0)-trigger(1)),
- clamp(on('right')-on('left')+(Math.abs(axis)>.12?axis:0)+trigger(15)-trigger(14))];
+ return [clamp(on('up')-on('down')+padView.getFloat32(8,true)-padView.getFloat32(4,true)+bit(4)-bit(8)),
+ clamp(on('right')-on('left')+(Math.abs(axis)>.12?axis:0)+bit(512)-bit(256))];
 }
 function size(){
  const w=innerWidth,h=innerHeight;
