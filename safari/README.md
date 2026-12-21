@@ -1,3 +1,14 @@
+# Safari Lab v3 · Bahía Solar
+
+[Abrir el sitio privado](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). La ciudad y el vehículo son originales. Se ejecutan en WebGL 2 con Three.js. No se incluyen archivos de juegos comerciales.
+
+- Mantené ▲ para acelerar o ▼ para frenar y retroceder. Combiná con las flechas laterales para girar. También podés usar WASD, flechas del teclado o un mando estándar con palanca izquierda y gatillos.
+- En **Menú**, elegí el recorrido automático. Dura 60 segundos. El informe muestra las dimensiones del lienzo, FPS y P95 de los intervalos de animación. Compara el primer y el último cuarto de los cuadros. Cambiar de pestaña o redimensionar cancela la medición.
+- La prueba de memoria amplía una memoria WebAssembly de 4 a 64 MiB por etapas. Verifica un byte por cada 4096. No estima toda la memoria disponible.
+- La v2 sigue disponible desde el menú. Las escenas y los motores son distintos. Los FPS de una no predicen los de la otra ni los de un título comercial.
+
+El código editable está en v3. Desde esa carpeta ejecutá `npm install`, `npm test` y `npm run build` para reconstruir el archivo city.js. Publicá la carpeta safari con HTTPS.
+
 # Safari Lab v2
 
 [Abrir la prueba privada](https://vodka-safari-lab-m5.dazzlingapex16.chatgpt.site). Para alojar otra copia, serví index.html y lab.js por HTTPS.

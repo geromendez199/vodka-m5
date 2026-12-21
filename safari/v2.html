@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10121a">
+<title>VODKA · Safari Lab v2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10121a;color:#faf8ff;font:16px -apple-system,BlinkMacSystemFont,Arial,sans-serif}main{max-width:790px;margin:auto;padding: max(20px,env(safe-area-inset-top)) 18px 48px}header,section,article{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:24px;font-weight:900;font-size:21px;letter-spacing:-1px}small,b,output{font:600 12px ui-monospace,monospace;letter-spacing:.04em}small{color:#bebfd1}i{color:#c3fa76}h1{letter-spacing:-.05em;font-size:clamp(32px,6vw,52px);margin:8px 0}p{color:#bcbcca;line-height:1.5;font-size:14px;margin:6px 0 18px}figure{position:relative;margin:0;overflow:hidden;border-radius:18px;background:#241443}canvas{width:100%;display:block;aspect-ratio:16/9}figcaption{position:absolute;left:14px;top:14px;background:#10121aca;padding:7px 10px;border-radius:6px}progress{position:absolute;bottom:0;width:100%;height:5px;appearance:none;border:0}progress::-webkit-progress-bar{background:#ffffff21}progress::-webkit-progress-value{background:#c3fa76}section{padding:18px 0}section>div{flex:1}strong{display:block;font-size:26px;letter-spacing:-1px;margin-top:5px;font-variant-numeric:tabular-nums}button,label{display:block;background:#c3fa76;color:#11161a;font-family:inherit;font-size:16px;font-weight:700;border:none;border-radius:13px;padding:16px;text-align:center;cursor:pointer;width:100%}button:disabled{opacity:.6}article{padding:16px 0;border-bottom:1px solid #323442}output{text-align:right;color:#c3fa76}label,#share{color:white;background:#252834;margin-top:14px}label{position:relative}input{position:absolute;inset:0;width:100%;opacity:0}label:focus-within{outline:2px solid white}#status{margin-top:12px}#share[hidden]{display:none}
+
+.controls{display:flex;gap:10px;margin:0 0 14px}.controls label{font-size:13px;color:#c9cbdb;background:none;text-align:left;padding:0;margin:0}
+select{display:block;margin-top:6px;width:100%;border-radius:10px;padding:11px 6px;background:#252834;color:white;border:1px solid #414252;font-size:15px}
+table{width:100%;border-collapse:collapse;margin-bottom:16px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 5px;text-align:right;border-bottom:1px solid #323442}
+th{font-size:12px;color:#bebfd1}td:first-child,th:first-child{text-align:left}
+td:nth-child(2){width:42%;background:linear-gradient(90deg,#c3fa7629 var(--bar),transparent var(--bar))}
+#status{white-space:pre-line} #start{min-height:52px}
+</style>
+<main>
+<header><span><i>◢</i> VODKA</span><small>SAFARI LAB &nbsp; / &nbsp; 02</small></header>
+<h1>Prueba gráfica</h1>
+<p>Compará cuatro resoluciones o medí la estabilidad a 720p. Todo se ejecuta en tu dispositivo.</p>
+<figure><canvas width="1280" height="720"></canvas><figcaption><b id="mode">Vista previa</b></figcaption><progress value="0" max="10000"></progress></figure>
+<section><div><small>FPS MEDIOS</small><strong id="fps">—</strong></div><div><small>P95 · MS</small><strong id="tail">—</strong></div><div><small>TIEMPO</small><strong id="time">0 s</strong></div></section>
+<div class="controls">
+<label>Prueba<select id="plan"><option value="sweep">Resoluciones</option><option value="steady">Estabilidad</option></select></label>
+<label>Bajo consumo<select id="power"><option>Sin indicar</option><option>Activado</option><option>Desactivado</option></select></label>
+</div>
+<button id="start">Iniciar prueba · 27 s</button>
+<p id="status" role="status">Primero medimos 3 s sin dibujar. Después, 6 s por resolución. Mantené la pestaña visible.</p>
+<table id="results" hidden><thead><tr><th>Etapa</th><th>FPS</th><th>P95 · ms</th></tr></thead><tbody id="rows"></tbody></table>
+<button hidden id="share">Compartir resultados</button>
+<article>WebGPU<output id="gpu">Sin probar</output></article>
+<article>WebAssembly<output id="wasm">Sin probar</output></article>
+<article>Memoria Wasm<output id="memory">Sin probar</output></article>
+<article>Almacenamiento privado<output id="disk">Sin probar</output></article>
+<article>Archivo local<output id="file">Opcional</output></article>
+<label>Probar lectura de archivo<input type="file" aria-label="Probar lectura de archivo"></label>
+<p>Solo se leen hasta 64 bytes. El archivo y su nombre quedan en tu dispositivo.</p>
+<p>La referencia mide la ritmo de actualización de Safari sin dibujar. Durante la escena contamos cuadros enviados por segundo. El navegador puede limitar ambas cifras. El selector de bajo consumo registra tu elección. Para cambiar el ajuste, usá Configuración del iPhone. P95 indica el tiempo máximo del 95 % de los intervalos entre cuadros. Esta medición no predice los FPS de VODKA.</p>
+</main>
+<script src="lab.js?v=2"></script>
+</html>

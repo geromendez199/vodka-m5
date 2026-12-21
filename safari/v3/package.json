@@ -1,0 +1,6 @@
+{
+  "private":true,
+  "scripts":{"build":"esbuild drive.mjs --bundle --minify --outfile=../city.js","test":"node test.mjs"},
+  "dependencies":{"three":"0.160.0"},
+  "devDependencies":{"esbuild":"0.25.12"}
+}
